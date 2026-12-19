@@ -1,5 +1,27 @@
 # Desktop memory, startup and download size
 
+## First Windows release candidate
+
+Navak 0.1.1 opened an empty workspace connected to its engine on three Windows Server 2025 VMs. Codex CLI was installed and available. No agent turn was running. The first launch used a new profile. The relaunch used the same profile after the previous process tree had exited. Each memory figure is a median across three VMs, with three idle samples per launch.
+
+| Windows measurement | First launch | Relaunch |
+| --- | ---: | ---: |
+| Private working set, window and engine | 32.70 MiB | 32.38 MiB |
+| Combined working set, including shared pages | 92.60 MiB | 91.56 MiB |
+| Private commit | 44.95 MiB | 45.36 MiB |
+| First visible window | 69 ms | 60 ms |
+| First response to a Windows message | 73 ms | 61 ms |
+
+Ten seconds after the first window closed, the engine remained available and its private working set was 11.64 MiB. The two installers and one portable executable in the table below use different packaging formats. The extracted size covers the application files. [Per-process observations and build identifiers](windows-navak-rc.json) · [Windows run](https://github.com/manch1915/Navak/actions/runs/50423049306)
+
+| Client and version | Windows download | Extracted application |
+| --- | ---: | ---: |
+| Navak 0.1.1 candidate, Setup EXE | 57,581,220 B | 126,341,852 B |
+| Codex Monitor 0.7.67, MSI | 15,917,056 B | 42,153,984 B |
+| OpenCodexUI 1.16.0, portable EXE | 246,888,565 B | 1,115,003,025 B |
+
+The observer reached Navak's workspace and OpenCodexUI's welcome screen. OpenCodexUI's welcome screen used 203.33 MiB of private RAM across three launches. A path-handling error stopped the observer before it launched Codex Monitor. The three VMs used two processor models. This run provides no three-way workspace comparison. [Codex Monitor release](https://github.com/Dimillian/CodexMonitor/releases/tag/v0.7.67) · [OpenCodexUI release](https://github.com/akerfourn/OpenCodexUI/releases/tag/v1.16.0)
+
 ## Windows desktop clients
 
 This benchmark opens the packaged Navak window and engine, Codex Monitor 0.7.67, and OpenCodexUI 1.16.0. Five fresh Windows x64 runners each run all three clients, one at a time, with a different order between runners. The two comparison packages come from their maintainers. The preparation script checks the SHA-256 of each download before extracting it. [Codex Monitor release](https://github.com/Dimillian/CodexMonitor/releases/tag/v0.7.67) · [OpenCodexUI release](https://github.com/akerfourn/OpenCodexUI/releases/tag/v1.16.0)
@@ -25,21 +47,8 @@ The Windows release workflow supplies Navak's exact package. The same test can r
 
 ### Terminal output
 
-The terminal has a separate throughput check. It sends 50 MB through each Windows pseudoconsole and waits for the final line and a successful child exit. The limits are 180 seconds for the system ConPTY and 90 seconds for the bundled ConPTY in a debug build, or 60 and 15 seconds in a release build.
+The next candidate will extend the terminal check to send the same 50 MiB file through both Windows pseudoconsoles with two producers. A writer feeds the file in 25 KiB blocks, matching the workload used to set the time limits. Each backend must show the last line, return exit code zero and finish within its budget. The limits for system and bundled ConPTY are 60 and 15 seconds in release builds, or 180 and 90 seconds in debug builds.
 
-On a Windows 10 development machine at 100% CPU with active paging, both debug runs timed out. To measure the production workload, CI runs the same test with the original limits on dedicated Windows runners. Both implementations must produce the final line. [Test and budgets](../../crates/navak-term/tests/conpty.rs) · [Reproduction script](../../scripts/check-conpty-throughput.ps1)
+In the extended check, the Windows shell command `cmd /d /c type` runs against the same file. The test measures this workload twice on each backend, once in Navak and once with Windows delivering output directly to a reader. Both must finish and deliver the end marker. If the Windows control meets the time limit, Navak must meet it too. If Windows exceeds it, the report records both elapsed times and flags the original limit as missed wherever that occurred.
 
-## Linux native window
-
-Navak's GTK window uses Cairo by default and respects an explicit `GSK_RENDERER` setting. To choose the renderer, we measured the same optimized executable with two settings. Each launch opened an empty window and used a fresh profile. The six runs shared one 1280×1024 Xvfb display; accessibility settings were identical.
-
-After making Cairo the application default, we rebuilt Navak and repeated three launches with ordinary GTK settings. The 481,184-byte window executable in that measurement used **63.77 MiB of private pages**, **85.38 MiB PSS** and **108.59 MiB RSS**. The median time to an X11 mapped window was **0.57 seconds** (0.52, 0.57 and 3.49 seconds across the three launches).
-
-The locally verified Ubuntu package containing the window, CLI, engine and notices was **2,932,114 bytes** to download. Its Debian `Installed-Size` was **9,328 KiB**. GTK and the Codex CLI are separate dependencies. [Installed window](../images/linux.png)
-
-| Renderer for the same application | Runs | Private pages | PSS | RSS | Time to mapped window |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Cairo (selected for Navak) | 3 | 65.45 MiB | 86.45 MiB | 109.00 MiB | 0.57 s |
-| GTK's automatic selection on this display | 3 | 190.56 MiB | 211.54 MiB | 234.08 MiB | 12.50 s |
-
-These are medians on Ubuntu 24.04 x86-64, GTK 4.14.5 and WSL2. The virtual X11 display had no DRI3 device or AT-SPI service. The observer identified the mapped window by PID and read `/proc/PID/smaps_rollup` at 3, 4 and 5 seconds. No Codex agent was running. Xvfb and D-Bus ran outside the application process tree. The host was also compiling a Windows build, so timings describe this setup. The measured window executable was 481,048 bytes. The installer additionally ships the CLI and engine and uses system GTK libraries. [Individual samples, environment and executable digest](linux-window.json)
+On a busy Windows 10 development machine, the bundled Windows control alone took 106.9 seconds to deliver the file. The first hosted release candidate also missed the original shell limits on Windows Server 2022. These timings describe terminal output. The desktop memory and startup measurements use a separate workload. [Test](../../crates/navak-term/tests/conpty.rs) · [Reproduction script](../../scripts/check-conpty-throughput.ps1)

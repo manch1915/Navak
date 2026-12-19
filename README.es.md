@@ -4,6 +4,8 @@
 
 **Navak es un cliente de escritorio ligero para Codex CLI y Claude Code.** En Windows, todos tus proyectos comparten una ventana nativa escrita en Rust. Cuando una compilación necesita memoria, puedes cerrar la ventana. El motor mantiene las sesiones en marcha hasta que vuelvas.
 
+Con el espacio de trabajo vacío, Navak y su motor usaron **32,70 MiB de RAM privada** en Windows. Diez segundos después de cerrar la ventana, el motor usaba **11,64 MiB**. Son las medianas de tres máquinas virtuales Windows limpias con la primera versión candidata de 0.1.1. [Mediciones en Windows](docs/benchmarks/desktop.md)
+
 **[Instalador para Windows x64 en GitHub Releases](https://github.com/manch1915/Navak/releases/latest)** · `Navak.Desktop-win-Setup.exe`
 
 **[Otras plataformas](docs/user/en/unix-desktop.md)** · Ubuntu 24.04 x86-64 y macOS 15+ con Apple silicon cuentan con una beta nativa para chats de Codex en modo de solo lectura.
@@ -19,7 +21,11 @@ La ventana de chat de Windows utiliza GPUI. Las vistas previas web se abren en u
 
 ## Memoria y tiempo de inicio
 
-En Ubuntu 24.04, la ventana GTK vacía con Cairo usó **63,77 MiB de memoria privada**. Es la mediana de tres inicios en una pantalla virtual X11, sin ningún agente en ejecución.
+Las descargas para Windows ocuparon **15,18 MiB** en el caso de Codex Monitor 0.7.67 (MSI), **54,91 MiB** para la versión candidata de Navak 0.1.1 (instalador EXE) y **235,45 MiB** para OpenCodexUI 1.16.0 (EXE portátil).
+
+Al incluir las páginas compartidas, el conjunto de trabajo sumó **92,60 MiB** en esas mismas pruebas. La ventana respondió a un mensaje de Windows entre **53 y 86 ms** después del inicio. El agente estaba inactivo.
+
+En Ubuntu 24.04, la ventana GTK vacía usó **63,77 MiB de memoria privada** y apareció en **0,57 segundos**. Son las medianas de tres inicios en una pantalla virtual X11 con Cairo, sin ningún agente en ejecución. [Datos de la prueba](docs/benchmarks/linux-window.json)
 
 Un motor en reposo, un chat abierto y un agente en ejecución consumen cantidades distintas. La prueba de la versión publicada mide el árbol completo de procesos de cada cliente. [Método y clientes comparados](docs/benchmarks/desktop.md)
 
