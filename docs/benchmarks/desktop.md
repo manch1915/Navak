@@ -1,41 +1,28 @@
 # Desktop memory, startup and download size
 
-## Idle Windows workspaces
+## Empty Windows workspaces in 0.1.1
 
-The same Windows x64 package of Navak 0.1.1 ran alongside Codex Monitor 0.7.67 and OpenCodexUI 1.16.0 on disposable Windows Server 2025 VMs. Each client ran separately with its workspace on screen and no agent turn running. OpenCodexUI completed its ordinary Start screen before measurement. The observer verified the process trees and captured the windows. Each table row uses only machines with valid results for both clients.
+Five disposable Windows Server 2025 VMs ran each client separately. Four VMs returned usable measurements for all three clients with an empty workspace on screen. The full process tree was included and no agent turn was running. OpenCodexUI completed its ordinary Start screen during setup and then started a fresh process for this measurement.
 
-| Paired runs | VMs | Navak private RAM | Other client private RAM | Combined working set, Navak / other |
-| --- | ---: | ---: | ---: | ---: |
-| Navak and Codex Monitor | 3 | 32.74 MiB (32.03–32.95) | 99.63 MiB (98.09–103.44) | 95.81 / 392.82 MiB |
-| Navak and OpenCodexUI | 2 | 32.74 MiB (32.73–32.74) | 199.47 MiB (197.46–201.48) | 95.79 / 484.76 MiB |
+| Client | Private RAM, median (range) | Combined working set, median (range) | Private commit, median |
+| --- | ---: | ---: | ---: |
+| Navak 0.1.1 | **32.46 MiB** (31.94–32.89) | 95.57 MiB (94.96–95.97) | 45.79 MiB |
+| Codex Monitor 0.7.67 | 103.21 MiB (101.25–104.23) | 392.85 MiB (389.90–396.31) | 143.38 MiB |
+| OpenCodexUI 1.16.0 | 197.90 MiB (197.16–200.22) | 480.20 MiB (478.10–482.65) | 274.45 MiB |
 
-The figures are medians, with the minimum and maximum for private RAM in parentheses. On the one machine where all three observations qualified, private RAM was 32.74 MiB for Navak, 98.09 MiB for Codex Monitor and 201.48 MiB for OpenCodexUI.
+The observer excluded Codex Monitor's fifth measurement because it found a relevant process outside the confirmed tree. All five VMs qualified for a two-client comparison of Navak and OpenCodexUI. Their median private working sets were 32.05 and 198.20 MiB respectively. The table above uses the same four machines for every row. [Measurements and per-process samples](windows-0.1.1.json) · [Jobs and window captures](https://github.com/manch1915/Navak/actions/runs/50449167342)
 
-On the three machines shared with Codex Monitor, the first visible window appeared after a median of 69 ms for Navak and 75 ms for Codex Monitor. The first response to a Windows message took 89 ms and 589 ms respectively. Ten seconds after normal close, Navak retained its engine at 11.69 MiB of private RAM and Codex Monitor had exited. OpenCodexUI started in an already prepared profile for its workspace measurement, so it has no comparable startup time in that row.
+On the four shared VMs, the median time to a visible window was 74.5 ms for Navak and 73 ms for Codex Monitor. The first response to a Windows message took 86 and 609 ms respectively. These timings end before a user sends a prompt. OpenCodexUI's prepared workspace run has no comparable startup time.
 
-One machine could not fetch upstream package metadata. A process outside the verified tree prevented one Codex Monitor and two post-Start OpenCodexUI measurements from qualifying. The earlier welcome-screen results are preserved below. [Raw measurements and exclusions](windows-workspaces.json) · [Runner jobs and captures](https://github.com/manch1915/Navak/actions/runs/50446208361)
+Ten seconds after a normal close, Navak's engine used 11.64 MiB of private RAM, Codex Monitor had exited, and OpenCodexUI retained six processes using a median of 200.52 MiB. Client behavior after closing the window is part of the result.
 
-## Earlier private-desktop measurements
-
-Navak 0.1.1 opened an empty workspace connected to its engine on five Windows Server 2025 VMs. Codex CLI was installed and available. No agent turn was running. The first launch used a new profile. The relaunch used the same profile after the previous process tree had exited. Each memory figure is a median across five VMs, with three idle samples per launch.
-
-| Windows measurement | First launch | Relaunch |
+| Windows download | Download bytes | Extracted application bytes |
 | --- | ---: | ---: |
-| Private working set, window and engine | 32.67 MiB | 32.31 MiB |
-| Combined working set, including shared pages | 92.57 MiB | 91.53 MiB |
-| Private commit | 45.67 MiB | 44.57 MiB |
-| First visible window | 69 ms | 53 ms |
-| First response to a Windows message | 103 ms | 56 ms |
+| Navak 0.1.1, Setup EXE | 57,581,127 | 126,342,364 |
+| Codex Monitor 0.7.67, MSI | 15,917,056 | 42,153,984 |
+| OpenCodexUI 1.16.0, portable EXE | 246,888,565 | 1,115,003,025 |
 
-Ten seconds after the first window closed, the engine remained available and its private working set was 11.67 MiB. The two installers and one portable executable in the table below use different packaging formats. The extracted size covers the application files. [Per-process observations and build identifiers](windows-desktop.json) · [Windows run](https://github.com/manch1915/Navak/actions/runs/50436708317) · [Earlier candidate](windows-navak-rc.json)
-
-| Client and version | Windows download | Extracted application |
-| --- | ---: | ---: |
-| Navak 0.1.1 candidate, Setup EXE | 57,581,156 B | 126,342,364 B |
-| Codex Monitor 0.7.67, MSI | 15,917,056 B | 42,153,984 B |
-| OpenCodexUI 1.16.0, portable EXE | 246,888,565 B | 1,115,003,025 B |
-
-OpenCodexUI's welcome screen used 204.54 MiB of private RAM across five launches. Codex Monitor opened a window on each VM, but the observer could not confirm that its process tree included WebView2. Its memory result is unavailable. The screen states differ, so this run supports no three-way ranking of workspace memory. [Codex Monitor release](https://github.com/Dimillian/CodexMonitor/releases/tag/v0.7.67) · [OpenCodexUI release](https://github.com/akerfourn/OpenCodexUI/releases/tag/v1.16.0)
+Earlier builds and private-desktop measurements are available separately. [First candidate](windows-navak-rc.json) · [Private desktop](windows-desktop.json) · [Earlier workspace comparison](windows-workspaces.json)
 
 ## Windows desktop clients
 
@@ -69,3 +56,5 @@ The Windows shell command `cmd /d /c type` runs against the same file. The test 
 On Windows Server 2022, the release build handled the batched writes in 18.20 seconds with system ConPTY and 0.77 seconds with bundled ConPTY. In the shell test, the direct system reader took 58.92 seconds and Navak took 61.65 seconds. Navak missed the 60-second budget. On a second runner with the same build, the system reader took 95.36 seconds and Navak took 92.61 seconds. The last line arrived in both runs. The original shell time limit has not been demonstrated consistently. [First run](https://github.com/manch1915/Navak/actions/runs/50436703198/job/155622949773) · [Repeat](https://github.com/manch1915/Navak/actions/runs/50436703198/job/155632864839)
 
 On a busy Windows 10 development machine, the bundled Windows control alone took 106.9 seconds to deliver the file. The first hosted release candidate also missed the original shell limits on Windows Server 2022. These timings describe terminal output. The desktop memory and startup measurements use a separate workload. [Test](../../crates/navak-term/tests/conpty.rs) · [Reproduction script](../../scripts/check-conpty-throughput.ps1)
+
+The final 0.1.1 package source delivered the complete batched stream in 18.06 seconds with system ConPTY and 0.87 seconds with bundled ConPTY. For the system shell workload, Windows alone took 58.175 seconds and Navak took 61.003 seconds, exceeding the 60-second budget. [Final release-profile check](https://github.com/manch1915/Navak/actions/runs/50449121953/job/155663014483)

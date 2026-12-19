@@ -1,0 +1,53 @@
+{
+  "client": "navak 0.1.1",
+  "ripgrep": "ripgrep 16.0.0 (rev 669cb4c755)",
+  "sha256": {
+    "client": "5933aa663ce229d7a4340b94cee7c9bd8baca3096aff0665fd8c2f4d0a3b2cd6",
+    "engine": "9c3e2903410ea3fa1ecd9f4dccbba35d3b96485a845d4630393eb7869600c43a",
+    "ripgrep": "a140ac0ec5346e6aa59e13bdb09f001237632bafcede54c13b885e08efcecf64"
+  },
+  "node": "v24.24.0",
+  "windows": "10.0.20348",
+  "arch": "x64",
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "files": 32,
+  "messages": 2048,
+  "bytes": 1373944,
+  "matches": 4,
+  "indexBytes": 154716,
+  "indexReadyObservedMs": 371.32,
+  "medianMs": {
+    "navak": 26.75,
+    "ripgrep": 27.07
+  },
+  "samplesMs": {
+    "navak": [
+      26.38,
+      24.05,
+      26.39,
+      25.25,
+      23.8,
+      27.11,
+      28.73,
+      29.73,
+      27.68,
+      31.14,
+      25.74,
+      28.64
+    ],
+    "ripgrep": [
+      29.48,
+      23.6,
+      23.43,
+      25.73,
+      28.68,
+      28.41,
+      25.18,
+      30.44,
+      29.34,
+      30.62,
+      24.77,
+      25.13
+    ]
+  }
+}

@@ -4,9 +4,9 @@
 
 **Navak es un cliente de escritorio ligero para Codex CLI y Claude Code.** En Windows, todos tus proyectos comparten una ventana nativa escrita en Rust. Cuando una compilación necesita memoria, puedes cerrar la ventana. El motor mantiene las sesiones en marcha hasta que vuelvas.
 
-En Windows, el espacio de trabajo vacío de Navak y su motor usaron **32,74 MiB de RAM privada**. En las mismas máquinas, Codex Monitor usó **99,63 MiB** (tres pares de mediciones) y OpenCodexUI, **199,47 MiB** (dos pares). Los tres clientes tenían abierto el espacio de trabajo y ningún agente estaba ejecutando una tarea. [Resultados y método](docs/benchmarks/desktop.md)
+Con el espacio de trabajo vacío en cuatro máquinas virtuales Windows, Navak y su motor usaron **32,46 MiB de RAM privada**. En las mismas máquinas, Codex Monitor usó **103,21 MiB** y OpenCodexUI, **197,90 MiB**. Son las medianas de todos los procesos de cada cliente, sin ninguna tarea del agente en curso. [Resultados y método](docs/benchmarks/desktop.md)
 
-**[Instalador para Windows x64 en GitHub Releases](https://github.com/manch1915/Navak/releases/latest)** · `Navak.Desktop-win-Setup.exe`
+**Windows x64** · `Navak.Desktop-win-Setup.exe` · [Prueba de instalación](https://github.com/manch1915/Navak/actions/runs/50449167342/job/155663148612) · [Versiones en GitHub](https://github.com/manch1915/Navak/releases)
 
 **[Otras plataformas](docs/user/en/unix-desktop.md)** · Ubuntu 24.04 x86-64 y macOS 15+ con Apple silicon cuentan con una beta nativa para chats de Codex en modo de solo lectura.
 
@@ -23,7 +23,7 @@ La ventana de chat de Windows utiliza GPUI. Las vistas previas web se abren en u
 
 Las descargas para Windows ocuparon **15,18 MiB** en el caso de Codex Monitor 0.7.67 (MSI), **54,91 MiB** para la versión candidata de Navak 0.1.1 (instalador EXE) y **235,45 MiB** para OpenCodexUI 1.16.0 (EXE portátil).
 
-En las tres máquinas compartidas con Codex Monitor, la mediana desde el inicio hasta que la ventana respondió a un mensaje de Windows fue de **89 ms para Navak** y **589 ms para Codex Monitor**. Diez segundos después de cerrar la ventana, el motor de Navak usaba **11,69 MiB** de RAM privada. Codex Monitor ya había terminado.
+En las mismas cuatro máquinas, la mediana desde el inicio hasta que la ventana respondió a un mensaje de Windows fue de **86 ms para Navak** y **609 ms para Codex Monitor**. Diez segundos después de cerrar la ventana, el motor de Navak usaba **11,64 MiB** de RAM privada. Codex Monitor ya había terminado.
 
 En Ubuntu 24.04, la ventana GTK vacía usó **63,77 MiB de memoria privada** y apareció en **0,57 segundos**. Son las medianas de tres inicios en una pantalla virtual X11 con Cairo, sin ningún agente en ejecución. [Datos de la prueba](docs/benchmarks/linux-window.json)
 

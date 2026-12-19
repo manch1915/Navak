@@ -2,7 +2,7 @@
 
 We searched for the word `orchardmarker` in 32 local transcripts, once through Navak's persistent index and once by scanning the JSONL files with ripgrep. [ripgrep](https://github.com/BurntSushi/ripgrep)
 
-The Windows release workflow saves the measured times, hardware details and executable hashes in `history-search-windows.json` alongside the installer. [Latest release results](https://github.com/manch1915/Navak/releases/latest/download/history-search-windows.json)
+Navak 0.1.1 found the four matches in a median of **26.75 ms** with its index ready. Ripgrep 16.0.0 found them in **27.07 ms** by reading the files. Each command ran 12 times. The index was ready after 371 ms and occupied 154,716 bytes. [Timings and executable hashes](history-search-windows.json) · [Release build](https://github.com/manch1915/Navak/actions/runs/50449167342/job/155663148612)
 
 ## What the two commands do
 
