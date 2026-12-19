@@ -6,22 +6,24 @@
 
 На четырёх виртуальных машинах Windows пустое рабочее окно Navak вместе с движком заняло **32,46 МиБ частной ОЗУ**. На тех же машинах Codex Monitor занял **103,21 МиБ**, а OpenCodexUI — **197,90 МиБ**. Это медианы по всем процессам каждого клиента. Агент в это время не выполнял задачу. [Результаты и методика](docs/benchmarks/desktop.md)
 
-**Windows x64** · `Navak.Desktop-win-Setup.exe` · [Проверка установки](https://github.com/manch1915/Navak/actions/runs/50449167342/job/155663148612) · [Выпуски на GitHub](https://github.com/manch1915/Navak/releases)
+**[Скачать Navak 0.1.1 для Windows x64](https://github.com/manch1915/Navak/releases/download/v0.1.1/Navak.Desktop-win-Setup.exe)** · [Портативная версия ZIP](https://github.com/manch1915/Navak/releases/download/v0.1.1/Navak.Desktop-win-Portable.zip) · [Описание выпуска](https://github.com/manch1915/Navak/releases/tag/v0.1.1) · [Контрольные суммы](https://github.com/manch1915/Navak/releases/download/v0.1.1/SHA256SUMS)
 
-**[Другие платформы](docs/user/unix-desktop.md)** · Для Ubuntu 24.04 x86-64 и macOS 15+ на Apple Silicon предусмотрена нативная бета для работы с Codex в режиме чтения.
+[Ubuntu 24.04 x86-64 · DEB](https://github.com/manch1915/Navak/releases/download/v0.1.1/navak-desktop_0.1.1_amd64.deb) · [macOS 15+ Apple Silicon · DMG](https://github.com/manch1915/Navak/releases/download/v0.1.1/Navak-Desktop-0.1.1-macos-arm64-adhoc.dmg)
+
+В нативных бета-версиях для Linux и macOS можно вести диалоги с Codex в режиме чтения. [Как установить](docs/user/unix-desktop.md)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/main-dark.png">
-  <img src="docs/images/main-light.png" alt="Окно Navak со списком проектов и открытой перепиской">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/main-dark-ru.png">
+  <img src="docs/images/main-light-ru.png" alt="Окно Navak со списком проектов и открытой перепиской">
 </picture>
 
-Окно чата в Windows использует GPUI. Для веб-предпросмотра отдельный процесс запускается по запросу.
+Navak 0.1.1 в Windows с демонстрационным проектом Harbor. В нативном окне GPUI рядом с сохранённой перепиской видны изменённые файлы. Отдельный процесс для веб-предпросмотра запускается при открытии страницы.
 
-[Светлая тема](docs/images/main-light.png) · [Тёмная тема](docs/images/main-dark.png) · [Окно Linux](docs/images/linux.png)
+[Светлая тема](docs/images/main-light-ru.png) · [Тёмная тема](docs/images/main-dark-ru.png) · [Окно Linux](docs/images/linux.png)
 
 ## Память и скорость запуска
 
-Размер загрузки для Windows в этом сравнении составил **15,18 МиБ** у Codex Monitor 0.7.67 (MSI), **54,91 МиБ** у кандидата Navak 0.1.1 (Setup EXE) и **235,45 МиБ** у OpenCodexUI 1.16.0 (портативный EXE).
+Размер загрузки для Windows в этом сравнении составил **15,18 МиБ** у Codex Monitor 0.7.67 (MSI), **54,91 МиБ** у Navak 0.1.1 (Setup EXE) и **235,45 МиБ** у OpenCodexUI 1.16.0 (портативный EXE).
 
 На тех же четырёх машинах от запуска до первого ответа окна на сообщение Windows прошло по медиане **86 мс у Navak** и **609 мс у Codex Monitor**. Через десять секунд после закрытия окна движок Navak занимал **11,64 МиБ** частной ОЗУ. Codex Monitor к этому моменту полностью завершился.
 
@@ -35,6 +37,17 @@
 
 Если переходите со Skiff, перенесите профиль до запуска установщика Navak или самого приложения. Скрипт скопирует базу сессий и настройки в отдельный профиль Navak. [Перенос профиля](docs/user/migrate-from-skiff.md)
 
+Запустите `Navak.Desktop-win-Setup.exe` и откройте Navak через меню «Пуск». Установщик без подписи издателя, поэтому Windows может показать предупреждение SmartScreen. Сверить SHA-256 можно по ссылке «Контрольные суммы».
+
+Нажмите `Ctrl+N`, выберите агента и проект из списка, напишите первое сообщение. Если проекта ещё нет в списке, откройте новое окно PowerShell и начните сессию командой ниже. Подставьте путь к папке проекта.
+
+```powershell
+navak new --agent codex --cwd C:\Projects\demo "Из какого файла запускается приложение?"
+```
+
+<details>
+<summary>Сборка из исходников в Windows</summary>
+
 Для сборки установите стабильный Rust с компилятором MSVC, средства сборки Visual Studio для C++ с Windows SDK и Git for Windows. В PowerShell из корня репозитория соберите окно, движок и консольный клиент, затем откройте окно.
 
 ```powershell
@@ -42,11 +55,7 @@ cargo build --locked --bin navak --bin navak-engine --bin navak-app
 .\target\debug\navak-app.exe
 ```
 
-Нажмите `Ctrl+N`, выберите агента и проект из списка, напишите первое сообщение. Если папки проекта ещё нет в списке, начните сессию из PowerShell. Укажите путь к своей папке.
-
-```powershell
-.\target\debug\navak.exe new --agent codex --cwd C:\Projects\demo "Из какого файла запускается приложение?"
-```
+</details>
 
 ## Работа с несколькими сессиями
 

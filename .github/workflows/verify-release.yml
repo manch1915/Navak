@@ -28,6 +28,11 @@ jobs:
       - name: Validate the tag
         shell: bash
         run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+      - name: Read release digests from GitHub
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > "$RUNNER_TEMP/navak-release.json"
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
@@ -51,17 +56,16 @@ jobs:
             package="Navak-Desktop-${version}-macos-arm64-adhoc.dmg"
           fi
           directory=$(mktemp -d "$RUNNER_TEMP/navak-download.XXXXXXXX")
-          api="https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG"
-          curl --fail --silent --show-error --retry 3 "$api" -o "$directory/release.json"
+          metadata="$RUNNER_TEMP/navak-release.json"
           cd "$directory"
-          jq -e --arg tag "$TAG" '.tag_name == $tag and .draft == false' release.json >/dev/null
+          jq -e --arg tag "$TAG" '.tag_name == $tag and .draft == false and .prerelease == false' "$metadata" >/dev/null
           for file in SHA256SUMS "$package"; do
             url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$file"
             digest=$(jq -er --arg file "$file" --arg url "$url" '
               [.assets[] | select(.name == $file and .browser_download_url == $url)] |
               select(length == 1) | .[0].digest | select(test("^sha256:[0-9a-f]{64}$"))
-            ' release.json)
-            curl --fail --silent --show-error --location --retry 3 "$url" --output "$file"
+            ' "$metadata")
+            curl -q --fail --silent --show-error --location --retry 3 "$url" --output "$file"
             calculated=$(shasum -a 256 "$file")
             test "${calculated%% *}" = "${digest#sha256:}"
           done
@@ -81,6 +85,11 @@ jobs:
         shell: pwsh
         run: |
           if ($env:TAG -cnotmatch '^v\d+\.\d+\.\d+$') { throw 'Expected a version tag.' }
+      - name: Read release digests from GitHub
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$env:TAG" > "$env:RUNNER_TEMP/navak-release.json"
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
@@ -88,7 +97,7 @@ jobs:
       - name: Download anonymously, verify and install
         shell: pwsh
         run: |
-          $release = Invoke-RestMethod "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/$env:TAG"
+          $release = Get-Content -LiteralPath "$env:RUNNER_TEMP/navak-release.json" -Raw | ConvertFrom-Json
           if ($release.draft -or $release.prerelease -or $release.tag_name -cne $env:TAG) { throw 'Expected a public release.' }
           $version = $env:TAG.Substring(1)
           $downloads = New-Item -Type Directory -Path (Join-Path $env:RUNNER_TEMP 'navak-download')
@@ -99,7 +108,7 @@ jobs:
             $expected = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/$name"
             if ($asset[0].browser_download_url -ne $expected) { throw "Unexpected download URL for $name" }
             $out = Join-Path $downloads.FullName $name
-            curl.exe --fail --silent --show-error --location --retry 3 --output $out $expected
+            curl.exe -q --fail --silent --show-error --location --retry 3 --output $out $expected
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
             $digest = (Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($asset[0].digest -cne "sha256:$digest") { throw "GitHub digest differs for $name" }

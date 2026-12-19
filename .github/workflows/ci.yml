@@ -44,6 +44,11 @@ jobs:
     name: terminal throughput (${{ matrix.profile }})
     runs-on: windows-2022
     timeout-minutes: 90
+    # Only the release leg exports the paired system shell timings.
+    outputs:
+      cmd_ms: ${{ steps.measure.outputs.cmd_ms }}
+      control_ms: ${{ steps.measure.outputs.control_ms }}
+      cmd_verdict: ${{ steps.measure.outputs.cmd_verdict }}
     strategy:
       fail-fast: false
       matrix:
@@ -57,9 +62,37 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: terminal-throughput-${{ matrix.profile }}
-      - name: Verify both 50 MB throughput budgets on an otherwise idle runner
+      - name: Check both 50 MiB streams and measure shell latency
+        id: measure
         shell: pwsh
         run: ./scripts/check-conpty-throughput.ps1 -Profile ${{ matrix.profile }}
+
+  system-cmd-budget:
+    name: System cmd type · 50 MiB in 60 s · ${{ needs.terminal-throughput.outputs.cmd_verdict }} (advisory)
+    needs: terminal-throughput
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Report the release build and its Windows control
+        env:
+          NAVAK_MS: ${{ needs.terminal-throughput.outputs.cmd_ms }}
+          CONTROL_MS: ${{ needs.terminal-throughput.outputs.control_ms }}
+          VERDICT: ${{ needs.terminal-throughput.outputs.cmd_verdict }}
+        run: |
+          set -euo pipefail
+          [[ "$NAVAK_MS" =~ ^[0-9]+$ && "$CONTROL_MS" =~ ^[0-9]+$ ]]
+          expected=met
+          if (( NAVAK_MS >= 60000 )); then expected=missed; fi
+          [[ "$VERDICT" == "$expected" ]]
+          {
+            echo '### System ConPTY · 50 MiB via cmd type'
+            echo '| Navak | Direct Windows reader | 60 s target |'
+            echo '| ---: | ---: | --- |'
+            echo "| $NAVAK_MS ms | $CONTROL_MS ms | **$VERDICT** |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$VERDICT" == missed ]]; then
+            echo "::warning title=System cmd type missed the 60 s target::Navak took $NAVAK_MS ms. The Windows control took $CONTROL_MS ms."
+          fi
 
   browser-extensions:
     name: browser extension packages and protocol

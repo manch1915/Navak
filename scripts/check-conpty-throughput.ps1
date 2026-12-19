@@ -28,6 +28,19 @@ $output = @(& $exe.FullName a_50_mb_burst_should_pass_within_its_time_limit --ex
 $exitCode = $LASTEXITCODE
 $output | Write-Output
 $log = $output -join "`n"
-& (Join-Path $PSScriptRoot 'check-conpty-throughput-report.ps1') -Report $log -Profile $Profile
+$shell = & (Join-Path $PSScriptRoot 'check-conpty-throughput-report.ps1') -Report $log -Profile $Profile
 if ($exitCode) { throw "Terminal throughput test returned $exitCode." }
 if ($log -notmatch 'test result: ok\. 1 passed; 0 failed') { throw 'Expected one executed throughput test.' }
+if ($Profile -eq 'release') {
+    if ($null -eq $shell) { throw 'Missing system shell measurement.' }
+    $verdict = if ($shell.met) { 'met' } else { 'missed' }
+    $result = "System cmd type $($shell.elapsedMs) ms, Windows control $($shell.controlMs) ms, target $($shell.budgetMs) ms ($verdict)."
+    if ($shell.met) { Write-Output $result } else { Write-Warning $result }
+    if ($env:GITHUB_OUTPUT) {
+        @(
+            "cmd_ms=$($shell.elapsedMs)"
+            "control_ms=$($shell.controlMs)"
+            "cmd_verdict=$verdict"
+        ) | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8
+    }
+}

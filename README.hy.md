@@ -6,22 +6,24 @@
 
 Windows-ով չորս վիրտուալ մեքենաներում Navak-ի դատարկ աշխատանքային պատուհանն ու շարժիչը միասին զբաղեցրին **32,46 ՄիԲ մասնավոր օպերատիվ հիշողություն**։ Նույն մեքենաներում Codex Monitor-ը զբաղեցրեց **103,21 ՄիԲ**, իսկ OpenCodexUI-ը՝ **197,90 ՄիԲ**։ Թվերը յուրաքանչյուր հավելվածի բոլոր գործընթացների չափումների մեդիաններն են։ Այդ պահին օգնականը որևէ առաջադրանք չէր կատարում։ [Արդյունքներ և չափման եղանակ](docs/benchmarks/desktop.md)
 
-**Windows x64** · `Navak.Desktop-win-Setup.exe` · [Տեղադրման ստուգում](https://github.com/manch1915/Navak/actions/runs/50449167342/job/155663148612) · [Թողարկումներ GitHub-ում](https://github.com/manch1915/Navak/releases)
+**[Ներբեռնել Navak 0.1.1-ը Windows x64-ի համար](https://github.com/manch1915/Navak/releases/download/v0.1.1/Navak.Desktop-win-Setup.exe)** · [Շարժական ZIP տարբերակ](https://github.com/manch1915/Navak/releases/download/v0.1.1/Navak.Desktop-win-Portable.zip) · [Թողարկման նկարագրություն](https://github.com/manch1915/Navak/releases/tag/v0.1.1) · [Ստուգիչ գումարներ](https://github.com/manch1915/Navak/releases/download/v0.1.1/SHA256SUMS)
 
-**[Այլ հարթակներ](docs/user/en/unix-desktop.md)** · Ubuntu 24.04 x86-64-ի և Apple Silicon-ով macOS 15+-ի բետա տարբերակով կարելի է զրուցել Codex-ի հետ միայն ընթերցման ռեժիմում։
+[Ubuntu 24.04 x86-64 · DEB](https://github.com/manch1915/Navak/releases/download/v0.1.1/navak-desktop_0.1.1_amd64.deb) · [macOS 15+ Apple Silicon · DMG](https://github.com/manch1915/Navak/releases/download/v0.1.1/Navak-Desktop-0.1.1-macos-arm64-adhoc.dmg)
+
+Linux-ի և macOS-ի բետա տարբերակներում կարող եք զրուցել Codex-ի հետ միայն ընթերցման ռեժիմում։ [Տեղադրման ուղեցույց](docs/user/en/unix-desktop.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/main-dark.png">
   <img src="docs/images/main-light.png" alt="Navak-ի պատուհանը՝ նախագծերի ցանկով և բաց զրույցով">
 </picture>
 
-Windows-ի զրույցի պատուհանը կառուցված է GPUI-ով։ Վեբ էջի նախադիտումը բացելիս գործարկվում է առանձին գործընթաց։
+Navak 0.1.1-ը Windows-ում՝ Harbor ցուցադրական նախագծով։ GPUI-ով կառուցված պատուհանում պահպանված զրույցի կողքին երևում են փոփոխված ֆայլերը։ Վեբ էջի նախադիտումը բացելիս գործարկվում է առանձին գործընթաց։
 
 [Բաց գունային թեմա](docs/images/main-light.png) · [Մուգ գունային թեմա](docs/images/main-dark.png) · [Linux-ի պատուհանը](docs/images/linux.png)
 
 ## Հիշողություն և գործարկման արագություն
 
-Windows-ի համար ներբեռնվող ֆայլերի չափերն էին՝ **15,18 ՄիԲ**՝ Codex Monitor 0.7.67-ի MSI տեղադրիչը, **54,91 ՄիԲ**՝ Navak 0.1.1-ի փորձնական EXE տեղադրիչը, և **235,45 ՄիԲ**՝ OpenCodexUI 1.16.0-ի շարժական EXE տարբերակը։
+Windows-ի համար ներբեռնվող ֆայլերի չափերն էին՝ **15,18 ՄիԲ**՝ Codex Monitor 0.7.67-ի MSI տեղադրիչը, **54,91 ՄիԲ**՝ Navak 0.1.1-ի EXE տեղադրիչը, և **235,45 ՄիԲ**՝ OpenCodexUI 1.16.0-ի շարժական EXE տարբերակը։
 
 Նույն չորս մեքենաներում գործարկումից մինչև Windows-ի հաղորդագրությանը պատուհանի առաջին պատասխանը մեդիանը **86 մվ էր Navak-ի** և **609 մվ՝ Codex Monitor-ի** համար։ Պատուհանը փակելուց տասը վայրկյան անց Navak-ի շարժիչը զբաղեցնում էր **11,64 ՄիԲ** մասնավոր հիշողություն։ Codex Monitor-ի բոլոր գործընթացներն արդեն ավարտվել էին։
 
@@ -35,6 +37,17 @@ Ubuntu 24.04-ում GTK-ի դատարկ պատուհանը զբաղեցրեց **
 
 Եթե օգտվում եք Skiff-ից, տեղափոխեք ձեր պրոֆիլը մինչև Navak-ի տեղադրման ծրագիրը գործարկելը կամ հենց հավելվածը բացելը։ Տեղափոխման ծրագիրը նստաշրջանների տվյալների բազան և կարգավորումները պատճենում է Navak-ի առանձին պրոֆիլում։ [Պրոֆիլի տեղափոխում, անգլերեն](docs/user/en/migrate-from-skiff.md)
 
+Գործարկեք `Navak.Desktop-win-Setup.exe` ֆայլը և բացեք Navak-ը «Սկսել» ընտրացանկից։ Տեղադրիչը չունի հրատարակչի թվային ստորագրություն, ուստի Windows-ը կարող է ցուցադրել SmartScreen-ի զգուշացում։ Համեմատեք ֆայլի SHA-256-ը հրապարակված ստուգիչ գումարի հետ։
+
+Սեղմեք `Ctrl+N`, ցանկից ընտրեք գործակալն ու նախագիծը և գրեք առաջին հաղորդագրությունը։ Եթե նախագիծը դեռ ցանկում չէ, բացեք PowerShell-ի նոր պատուհան և սկսեք նստաշրջանը հետևյալ հրամանով։ Օրինակի ուղին փոխարինեք ձեր նախագծի ուղիով։
+
+```powershell
+navak new --agent codex --cwd C:\Projects\demo "Ո՞ր ֆայլից է գործարկվում ծրագիրը։"
+```
+
+<details>
+<summary>Ծրագրի հավաքումը սկզբնաղբյուրից Windows-ում</summary>
+
 Ծրագիրը սկզբնաղբյուրից հավաքելու համար տեղադրեք Rust-ի կայուն տարբերակը՝ MSVC գործիքակազմով, Visual Studio-ի C++ կառուցման գործիքները՝ Windows SDK-ով, և Git for Windows-ը։ Բացեք PowerShell-ը շտեմարանի արմատային պանակում։ Առաջին հրամանով կհավաքեք պատուհանը, շարժիչն ու հրամանային տողի ծրագիրը, երկրորդով կբացեք պատուհանը։
 
 ```powershell
@@ -42,11 +55,7 @@ cargo build --locked --bin navak --bin navak-engine --bin navak-app
 .\target\debug\navak-app.exe
 ```
 
-Սեղմեք `Ctrl+N`, ցանկից ընտրեք գործակալն ու նախագիծը և գրեք առաջին հաղորդագրությունը։ Եթե նախագծի պանակը դեռ չկա ցանկում, նստաշրջանը կարող եք սկսել PowerShell-ից։ Օրինակում նշված ուղին փոխարինեք ձեր նախագծի ուղիով։
-
-```powershell
-.\target\debug\navak.exe new --agent codex --cwd C:\Projects\demo "Ո՞ր ֆայլից է գործարկվում ծրագիրը։"
-```
+</details>
 
 ## Մի քանի նստաշրջանով աշխատանք
 

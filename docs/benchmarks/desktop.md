@@ -10,7 +10,7 @@ Five disposable Windows Server 2025 VMs ran each client separately. Four VMs ret
 | Codex Monitor 0.7.67 | 103.21 MiB (101.25–104.23) | 392.85 MiB (389.90–396.31) | 143.38 MiB |
 | OpenCodexUI 1.16.0 | 197.90 MiB (197.16–200.22) | 480.20 MiB (478.10–482.65) | 274.45 MiB |
 
-The observer excluded Codex Monitor's fifth measurement because it found a relevant process outside the confirmed tree. All five VMs qualified for a two-client comparison of Navak and OpenCodexUI. Their median private working sets were 32.05 and 198.20 MiB respectively. The table above uses the same four machines for every row. [Measurements and per-process samples](windows-0.1.1.json) · [Jobs and window captures](https://github.com/manch1915/Navak/actions/runs/50449167342)
+The observer excluded the Codex Monitor reading on VM 4 because it found a relevant process outside the confirmed tree. All five VMs qualified for a two-client comparison of Navak and OpenCodexUI. Their median private working sets were 32.05 and 198.20 MiB respectively. The table above uses the same four machines for every row. [Measurements and per-process samples](windows-0.1.1.json) · [Jobs and window captures](https://github.com/manch1915/Navak/actions/runs/50449167342)
 
 On the four shared VMs, the median time to a visible window was 74.5 ms for Navak and 73 ms for Codex Monitor. The first response to a Windows message took 86 and 609 ms respectively. These timings end before a user sends a prompt. OpenCodexUI's prepared workspace run has no comparable startup time.
 
@@ -37,7 +37,7 @@ This benchmark opens the packaged Navak window and engine, Codex Monitor 0.7.67,
 | Responsive window | Elapsed time until the window responds to the observer. An onboarding screen and a usable workspace are recorded separately. |
 | Download and extracted size | Bytes in the pinned installer or portable archive, and the app files after extraction. The installed Windows system and a system-provided WebView runtime are excluded from extracted size. |
 
-The observer uses a separate desktop and collects three idle samples per launch. The first trial starts with a new profile. A relaunch follows a normal close using the same profile when the program supports that sequence. The operating system and filesystem cache may already be warm.
+The observer collects three idle samples per launch on each disposable Windows VM. The 0.1.1 comparison used the VM's interactive desktop so that WebView2 could render the workspace. The first trial starts with a new profile. A relaunch follows a normal close using the same profile when the program supports that sequence. The operating system and filesystem cache may already be warm.
 
 Every client receives the same standalone Codex CLI 0.177.4 and Git for Windows on its process search path. Each receives a fresh profile without a signed-in account. The samples include an agent process whenever a client starts one. [Pinned Codex release](https://github.com/openai/codex/releases/tag/rust-v0.177.4)
 
@@ -51,7 +51,9 @@ The Windows release workflow supplies Navak's exact package. The same test can r
 
 The terminal check sends the same 50 MiB file through both Windows pseudoconsoles with two producers. A writer feeds the file in 25 KiB blocks, matching the workload used to set the time limits. Each backend must show the last line, return exit code zero and finish within its budget. The limits for system and bundled ConPTY are 60 and 15 seconds in release builds, or 180 and 90 seconds in debug builds.
 
-The Windows shell command `cmd /d /c type` runs against the same file. The test measures this workload twice on each backend, once in Navak and once with Windows delivering output directly to a reader. Both must finish and deliver the end marker. If the Windows control meets the time limit, Navak must meet it too. If Windows exceeds it, the report records both elapsed times and flags the original limit as missed wherever that occurred.
+The Windows shell command `cmd /d /c type` runs against the same file. The test measures this workload twice on each backend, once in Navak and once with Windows delivering output directly to a reader. Both must finish successfully and deliver the end marker.
+
+For the release build on system ConPTY, the separate **System cmd type** CI check reports both times and warns whenever Navak takes 60 seconds or longer. This timing target is advisory. Missing measurements, incomplete output, failed processes and missed batched-write budgets still fail CI. The debug and bundled shell tests enforce their time limits whenever the Windows control meets them. [Roadmap](../../ROADMAP.md#memory-and-responsiveness) · [CI runs](https://github.com/manch1915/Navak/actions/workflows/ci.yml)
 
 On Windows Server 2022, the release build handled the batched writes in 18.20 seconds with system ConPTY and 0.77 seconds with bundled ConPTY. In the shell test, the direct system reader took 58.92 seconds and Navak took 61.65 seconds. Navak missed the 60-second budget. On a second runner with the same build, the system reader took 95.36 seconds and Navak took 92.61 seconds. The last line arrived in both runs. The original shell time limit has not been demonstrated consistently. [First run](https://github.com/manch1915/Navak/actions/runs/50436703198/job/155622949773) · [Repeat](https://github.com/manch1915/Navak/actions/runs/50436703198/job/155632864839)
 

@@ -6,22 +6,24 @@
 
 Con el espacio de trabajo vacío en cuatro máquinas virtuales Windows, Navak y su motor usaron **32,46 MiB de RAM privada**. En las mismas máquinas, Codex Monitor usó **103,21 MiB** y OpenCodexUI, **197,90 MiB**. Son las medianas de todos los procesos de cada cliente, sin ninguna tarea del agente en curso. [Resultados y método](docs/benchmarks/desktop.md)
 
-**Windows x64** · `Navak.Desktop-win-Setup.exe` · [Prueba de instalación](https://github.com/manch1915/Navak/actions/runs/50449167342/job/155663148612) · [Versiones en GitHub](https://github.com/manch1915/Navak/releases)
+**[Descargar Navak 0.1.1 para Windows x64](https://github.com/manch1915/Navak/releases/download/v0.1.1/Navak.Desktop-win-Setup.exe)** · [ZIP portátil](https://github.com/manch1915/Navak/releases/download/v0.1.1/Navak.Desktop-win-Portable.zip) · [Notas de la versión](https://github.com/manch1915/Navak/releases/tag/v0.1.1) · [Sumas de verificación](https://github.com/manch1915/Navak/releases/download/v0.1.1/SHA256SUMS)
 
-**[Otras plataformas](docs/user/en/unix-desktop.md)** · Ubuntu 24.04 x86-64 y macOS 15+ con Apple silicon cuentan con una beta nativa para chats de Codex en modo de solo lectura.
+[Ubuntu 24.04 x86-64 · DEB](https://github.com/manch1915/Navak/releases/download/v0.1.1/navak-desktop_0.1.1_amd64.deb) · [macOS 15+ Apple Silicon · DMG](https://github.com/manch1915/Navak/releases/download/v0.1.1/Navak-Desktop-0.1.1-macos-arm64-adhoc.dmg)
+
+Las versiones beta nativas para Linux y macOS permiten conversar con Codex en modo de solo lectura. [Guía de instalación](docs/user/en/unix-desktop.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/main-dark.png">
   <img src="docs/images/main-light.png" alt="Ventana de Navak con la lista de proyectos y una conversación abierta">
 </picture>
 
-La ventana de chat de Windows utiliza GPUI. Las vistas previas web se abren en un proceso aparte cuando las necesitas.
+Navak 0.1.1 en Windows con el proyecto de ejemplo Harbor. La ventana nativa de GPUI muestra una conversación guardada junto a los archivos modificados. La vista previa web inicia un proceso aparte cuando la abres.
 
 [Tema claro](docs/images/main-light.png) · [Tema oscuro](docs/images/main-dark.png) · [Ventana de Linux](docs/images/linux.png)
 
 ## Memoria y tiempo de inicio
 
-Las descargas para Windows ocuparon **15,18 MiB** en el caso de Codex Monitor 0.7.67 (MSI), **54,91 MiB** para la versión candidata de Navak 0.1.1 (instalador EXE) y **235,45 MiB** para OpenCodexUI 1.16.0 (EXE portátil).
+Las descargas para Windows ocuparon **15,18 MiB** en el caso de Codex Monitor 0.7.67 (MSI), **54,91 MiB** para Navak 0.1.1 (instalador EXE) y **235,45 MiB** para OpenCodexUI 1.16.0 (EXE portátil).
 
 En las mismas cuatro máquinas, la mediana desde el inicio hasta que la ventana respondió a un mensaje de Windows fue de **86 ms para Navak** y **609 ms para Codex Monitor**. Diez segundos después de cerrar la ventana, el motor de Navak usaba **11,64 MiB** de RAM privada. Codex Monitor ya había terminado.
 
@@ -35,6 +37,17 @@ Necesitas Windows 10 u 11 de 64 bits. La interfaz está disponible en inglés y 
 
 Si ya usas Skiff, migra tu perfil antes de ejecutar el instalador de Navak o de abrir la aplicación. La migración copia la base de datos de sesiones y la configuración en un perfil independiente de Navak. [Migrar el perfil, en inglés](docs/user/en/migrate-from-skiff.md)
 
+Ejecuta `Navak.Desktop-win-Setup.exe` y abre Navak desde el menú Inicio. Windows puede mostrar un aviso de SmartScreen porque el instalador carece de firma de editor. Comprueba el SHA-256 del archivo con las sumas publicadas.
+
+Pulsa `Ctrl+N`, elige un agente y un proyecto de la lista y escribe tu primer mensaje. Si tu proyecto aún no aparece en la lista, abre una nueva ventana de PowerShell e inicia una sesión con este comando. Sustituye la ruta por la de tu proyecto.
+
+```powershell
+navak new --agent codex --cwd C:\Projects\demo "¿Cuál es el archivo de entrada de la aplicación?"
+```
+
+<details>
+<summary>Compilar desde el código fuente en Windows</summary>
+
 Para compilar Navak, instala Rust estable para MSVC, las herramientas de compilación de C++ de Visual Studio con el SDK de Windows y Git for Windows. Desde la raíz del repositorio, ejecuta estos comandos en PowerShell. El primero compila la ventana, el motor y el cliente de línea de comandos.
 
 ```powershell
@@ -42,11 +55,7 @@ cargo build --locked --bin navak --bin navak-engine --bin navak-app
 .\target\debug\navak-app.exe
 ```
 
-Pulsa `Ctrl+N`, elige un agente y un proyecto de la lista y escribe tu primer mensaje. Si la carpeta aún no aparece, puedes iniciar la sesión desde PowerShell. Sustituye la ruta por la de tu proyecto.
-
-```powershell
-.\target\debug\navak.exe new --agent codex --cwd C:\Projects\demo "¿Cuál es el archivo de entrada de la aplicación?"
-```
+</details>
 
 ## Trabajar con varias sesiones
 

@@ -2,15 +2,17 @@
 
 Navak uses native windows to keep the desktop client light. Windows has the full session interface. The Ubuntu and Apple silicon betas focus on asking Codex about a project. [Get started](README.md) · [Platform support](docs/user/en/unix-desktop.md)
 
-## Windows release
+## Release and updates
 
-- Verify the installer and portable package on a clean Windows account. Exercise the first launch, the upgrade from a Skiff profile and the first session after the upgrade.
-- Publish the Windows packages with their checksums. Connect the update checker to a signed public release feed once the first packages are available.
+Navak 0.1.1 is available for Windows x64, Ubuntu 24.04 x86-64 and Apple silicon Macs. All three packages passed a download, checksum and launch check. [Release files](https://github.com/manch1915/Navak/releases/tag/v0.1.1) · [Installer checks](https://github.com/manch1915/Navak/actions/runs/50456865341)
+
+- Sign the Windows executables and installer with an Authenticode certificate.
+- Connect the update checker to a signed public release feed and verify an upgrade from 0.1.1 with an existing profile.
 
 ## Memory and responsiveness
 
 - Measure an active agent turn and a web preview alongside the empty-workspace results. Include the window, engine, agent and renderer processes.
-- Track terminal throughput separately for programs that write in blocks and for the Windows shell. The release candidate exceeded the system console's 60-second budget with the shell. [Terminal results](docs/benchmarks/desktop.md#terminal-output)
+- Bring `cmd /d /c type` below **60 seconds for 50 MiB** on system ConPTY. In 0.1.1 Navak took 61.003 s and the direct Windows reader took 58.175 s. The separate **System cmd type** check in CI reports both timings and flags a miss as a warning. [Terminal results](docs/benchmarks/desktop.md#terminal-output) · [CI runs](https://github.com/manch1915/Navak/actions/workflows/ci.yml)
 
 ## In development
 
