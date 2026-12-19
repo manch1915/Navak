@@ -4,7 +4,8 @@ $BinDir = (Resolve-Path -LiteralPath $BinDir).Path
 foreach ($file in 'navak-engine.exe','navak.exe','navak-plugin-host.exe','navak-app.exe') {
     if (!(Test-Path -LiteralPath "$BinDir/$file")) { throw "Missing packaged $file" }
 }
-$keep = 'SystemRoot','WINDIR','SystemDrive','ComSpec','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS','PATHEXT','ProgramFiles','ProgramFiles(x86)','ProgramW6432','PSModulePath'
+$env:PSModuleAnalysisCachePath = Join-Path $CaseDir 'powershell-module-cache'
+$keep = 'PSModuleAnalysisCachePath','SystemRoot','WINDIR','SystemDrive','ComSpec','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS','PATHEXT','ProgramFiles','ProgramFiles(x86)','ProgramW6432','PSModulePath'
 foreach ($v in Get-ChildItem Env:) {
     if ($keep -notcontains $v.Name) { [Environment]::SetEnvironmentVariable($v.Name,$null,'Process') }
 }
@@ -68,7 +69,7 @@ function Test-Palette([string]$Theme,[string]$Steps,[scriptblock]$BeforeSelectio
             & $BeforeSelection
         }
         if (!$app.WaitForExit(120000)) { throw 'Offscreen palette deadline' }
-        if ($app.ExitCode -or !(Select-String -LiteralPath $log -SimpleMatch -Pattern 'PALETTE failed=0' -Quiet) -or !(Select-String -LiteralPath $log -SimpleMatch -Pattern 'PALETTE done' -Quiet)) { throw (Get-Content $log -Tail 6 | Out-String) }
+        if ($app.ExitCode -or !(Select-String -LiteralPath $log -SimpleMatch -Pattern 'PALETTE failed=0' -Quiet) -or !(Select-String -LiteralPath $log -SimpleMatch -Pattern 'PALETTE done' -Quiet)) { throw ((@(Select-String -LiteralPath $log -SimpleMatch 'PALETTE expect_failed' | ForEach-Object Line) + @(Get-Content $log -Tail 6)) -join [Environment]::NewLine) }
         if ([PaletteFocus]::GetForegroundWindow() -ne $before) { throw 'Foreground window changed' }
     } finally {
         if (!$app.HasExited) { $app.Kill(); $app.WaitForExit() }
@@ -101,7 +102,7 @@ try {
         Assert-StorageRefused $id $active.review "$CaseDir/after-disable.log"
         return
     }
-    foreach ($id in 'hello','first','second') {
+    foreach ($id in 'hello','first','second-zqxj') {
         $pkg = "$CaseDir/$id.navakplugin"
         $preview = Invoke-Plugin @('inspect',$pkg)
         $installed = Invoke-Plugin @('install',$pkg,'--review',$preview.review)
@@ -112,18 +113,18 @@ try {
         }
     }
     foreach ($theme in 'light','dark','contrast') {
-        Test-Palette $theme 'key:ctrl-k,until:extensions=2,key:ctrl-k,expect:palette=closed,expect:runs=0,key:ctrl-k,until:activated=3,type:>,key:pagedown,key:up,type:>Check second,until:hits=1,until:rechecked=true,expect:activated=3,key:enter,until:extensions_finished=1,expect:last=plugin:second:check,wait:20,expect:runs=1,expect:extensions_finished=1,quit'
+        Test-Palette $theme 'key:ctrl-k,until:extensions=2,key:ctrl-k,expect:palette=closed,expect:runs=0,key:ctrl-k,until:activated=3,type:>,key:pagedown,key:up,type:>Check second-zqxj,until:hits=1,until:rechecked=true,expect:activated=3,key:enter,until:extensions_finished=1,expect:last=plugin:second-zqxj:check,wait:20,expect:runs=1,expect:extensions_finished=1,quit'
     }
     foreach ($action in 'list_commands','run_command') {
-        $operation = @{action=$action;id='second';review=$active.review}
+        $operation = @{action=$action;id='second-zqxj';review=$active.review}
         if ($action -eq 'run_command') {$operation.command='check'}
         if ((Invoke-Installed $operation).error.code -ne 'forbidden') {throw 'Non-owner plugin request was not refused'}
     }
-    $removedSteps = 'key:ctrl-k,until:activated=3,type:>Check second,until:hits=1,until:hits=0,key:enter,expect:extensions_finished=0,expect:runs=0,quit'
+    $removedSteps = 'key:ctrl-k,until:activated=3,type:>Check second-zqxj,until:hits=1,until:hits=0,key:enter,expect:extensions_finished=0,expect:runs=0,quit'
     Test-Palette dark $removedSteps {
-        $script:disabled = Invoke-Plugin @('disable','second','--review',$active.review)
+        $script:disabled = Invoke-Plugin @('disable','second-zqxj','--review',$active.review)
     }
-    $active = Invoke-Plugin @('enable','second','--review',$script:disabled.review)
+    $active = Invoke-Plugin @('enable','second-zqxj','--review',$script:disabled.review)
     Test-Palette dark $removedSteps {
         [IO.File]::Copy("$CaseDir/rotated.toml","$env:NAVAK_HOME/config/plugins.toml",$true)
     }

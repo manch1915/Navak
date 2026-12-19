@@ -175,6 +175,15 @@ fn finish_group(child: &mut Child, cancel: bool) -> io::Result<Option<ExitStatus
     // An already-empty group has nothing left to terminate.
     match group {
         Ok(()) | Err(Errno::SRCH) => Ok(Some(exit)),
+        // Darwin excludes zombies when signalling a group. A group containing
+        // just the exited leader can return EPERM until wait() reaps it.
+        #[cfg(target_os = "macos")]
+        Err(Errno::PERM)
+            if state.is_some()
+                && rustix::process::test_kill_process_group(pid) == Err(Errno::SRCH) =>
+        {
+            Ok(Some(exit))
+        }
         Err(e) => Err(e.into()),
     }
 }
@@ -245,6 +254,28 @@ mod tests {
             },
             eof,
         )
+    }
+
+    #[test]
+    fn an_exited_leader_without_descendants_keeps_its_exit_status() {
+        let mut child = navak_win::spawn::command("/bin/sh")
+            .args(["-c", "exit 23"])
+            .process_group(0)
+            .spawn()
+            .unwrap();
+        let pid = Pid::from_child(&child);
+        retry_on_intr(|| {
+            waitid(
+                WaitId::Pid(pid),
+                WaitIdOptions::EXITED | WaitIdOptions::NOWAIT,
+            )
+        })
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            finish_group(&mut child, false).unwrap().unwrap().code(),
+            Some(23)
+        );
     }
 
     #[test]

@@ -23,7 +23,7 @@ foreach($name in 'SHA256SUMS',$setupName,$package[0].name) {
   elseif(@($sums|Where-Object {$_ -ceq "$sha  $name"}).Count -ne 1){throw 'Release checksum list differs.'}
 }
 $unpacked=Join-Path $dir 'unpacked'
-& $SevenZip x -y -bd -bso0 "-o$unpacked" (Join-Path $dir $package[0].name)
+& $SevenZip x -y -bd -bso0 "-o$unpacked" (Join-Path $dir $package[0].name) | Out-Null
 if($LASTEXITCODE){throw 'Full-package extraction failed.'}
 $ui=@(Get-ChildItem -Recurse -File -LiteralPath $unpacked -Filter 'navak-app.exe')
 if($ui.Count -ne 1 -or !(Test-Path (Join-Path $ui[0].DirectoryName 'navak-engine.exe'))){throw 'Full client payload missing.'}

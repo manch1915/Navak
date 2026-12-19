@@ -19,6 +19,7 @@ public sealed class DesktopBench : IDisposable
     readonly IntPtr originalForeground = GetForegroundWindow();
     readonly Stopwatch watch = new Stopwatch();
     public long Now { get { return watch.ElapsedMilliseconds; } }
+    public string PrivateDesktopName { get { return desktopName; } }
     public long? VisibleMs, ResponsiveMs;
     public uint MainPid, RootPid;
     public string MainTitle, MainClass;

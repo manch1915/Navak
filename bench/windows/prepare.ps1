@@ -26,12 +26,12 @@ else {
 }
 if((Get-FileHash $asset).Hash -ne $spec.sha -or (Get-Item $asset).Length -ne $info.size) {throw 'Asset integrity failed.'}
 if($Product -eq 'monitor') {
-  & $SevenZip x -y -bd -bso0 "-o$payload" $asset
+  & $SevenZip x -y -bd -bso0 "-o$payload" $asset | Out-Null
   if($LASTEXITCODE){throw 'MSI payload extraction failed.'}
   # 7-Zip extracts MSI File primary keys. Restore long names from the File table.
   $installer=New-Object -ComObject WindowsInstaller.Installer
   $db=$installer.OpenDatabase($asset,0)
-  $view=$db.OpenView('SELECT * FROM File'); $view.Execute()
+  $view=$db.OpenView('SELECT * FROM File'); [void]$view.Execute()
   while ($row=$view.Fetch()) {
     $entry=Get-Item -LiteralPath (Join-Path $payload $row.StringData(1))
     if($entry.Length -ne $row.IntegerData(4)){throw 'MSI File table size mismatch.'}
@@ -41,9 +41,9 @@ if($Product -eq 'monitor') {
   }
   $exe='codex-monitor.exe'
 } else {
-  & $SevenZip e -y -bd -bso0 "-o$dir" $asset 'app-64.7z' -r
+  & $SevenZip e -y -bd -bso0 "-o$dir" $asset 'app-64.7z' -r | Out-Null
   if($LASTEXITCODE){throw 'Portable container extraction failed.'}
-  & $SevenZip x -y -bd -bso0 "-o$payload" (Join-Path $dir 'app-64.7z')
+  & $SevenZip x -y -bd -bso0 "-o$payload" (Join-Path $dir 'app-64.7z') | Out-Null
   if($LASTEXITCODE){throw 'Portable payload extraction failed.'}
   $exe='OpenCodexUI.exe'
 }

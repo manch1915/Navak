@@ -14,6 +14,17 @@ use navak_browser_host::manifest::manifest_path;
 use navak_browser_host::registry::Browser;
 use navak_win::user_env::{DefaultRemoval, remove_matching_default_path_spellings};
 
+#[cfg(test)]
+pub(crate) fn fixture_spellings(path: &Path) -> (PathBuf, PathBuf) {
+    // Change only the verbatim prefix: canonicalize also expands NTFS short names.
+    let spelling = path.to_str().unwrap();
+    let ordinary = spelling.strip_prefix(r"\\?\").unwrap_or(spelling);
+    (
+        PathBuf::from(ordinary),
+        PathBuf::from(format!(r"\\?\{ordinary}")),
+    )
+}
+
 pub(crate) fn manifest(family: Family) -> Option<PathBuf> {
     std::env::var_os("LOCALAPPDATA")
         .as_deref()
@@ -116,9 +127,7 @@ mod tests {
         ));
         let entries = keys().map(|(name, key_name)| (name, format!(r"{}\{key_name}", key.0)));
         let missing = dir.path().join("moved installation");
-        let standard = manifest_path(&missing);
-        let original =
-            manifest_path(&std::fs::canonicalize(dir.path())?.join("moved installation"));
+        let (standard, original) = fixture_spellings(&manifest_path(&missing));
         assert!(!missing.exists());
         write_string_value(&entries[0].1, "", original.to_str().unwrap(), 1)?;
         write_string_value(&entries[1].1, "", standard.to_str().unwrap(), 1)?;

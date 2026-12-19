@@ -158,7 +158,8 @@ fn isolated_registry_and_files_distinguish_missing_broken_and_ready() {
     ));
     let key = format!(r"{}\{}", root.0, Browser::Chrome.key());
     let edge = format!(r"{}\{}", root.0, Browser::Edge.key());
-    let path = manifest_path(dir.path());
+    let (path, extended) =
+        crate::browser_registration::fixture_spellings(&manifest_path(dir.path()));
     let check = || windows::inspect("Chrome", &key, &path);
     write_string_value(&edge, "", path.to_str().unwrap(), 1).unwrap();
     write_string_value(&key, "decoy", path.to_str().unwrap(), 1).unwrap();
@@ -191,7 +192,6 @@ fn isolated_registry_and_files_distinguish_missing_broken_and_ready() {
     fs::write(&engine, b"engine presence fixture").unwrap();
     assert_eq!(check().status, "ready");
     assert_eq!(windows::inspect("Edge", &edge, &path).status, "ready");
-    let extended = fs::canonicalize(&path).unwrap();
     assert_eq!(windows::inspect("Chrome", &key, &extended).status, "ready");
     write_string_value(&key, "", extended.to_str().unwrap(), 1).unwrap();
     assert_eq!(check().status, "ready");

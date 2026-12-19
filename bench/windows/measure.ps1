@@ -4,7 +4,8 @@ param(
   [Parameter(Mandatory)][string]$Output,
   [ValidateRange(1,12)][int]$Trials=6,
   [string]$ReadyMarker,
-  [string]$CodexBin
+  [string]$CodexBin,
+  [switch]$AfterOpenCodexStart
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 3
@@ -16,6 +17,9 @@ $expectedExe = @{navak='navak-app.exe'; 'navak-window-only'='navak-app.exe'; mon
 $expectedTitle = @{navak='Navak'; 'navak-window-only'='Navak'; monitor='Codex Monitor'; opencodexui='OpenCodexUI'; fixture='Navak benchmark fixture'}
 if ($exe.Name -ne $expectedExe[$Product]) { throw 'Unexpected executable name.' }
 $hosted = $env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and $env:RUNNER_OS -eq 'Windows'
+if ($AfterOpenCodexStart -and (!$hosted -or $Product -ne 'opencodexui' -or $Trials -ne 1 -or $ReadyMarker)) {
+  throw 'Post-Start workspace capture requires one OpenCodexUI trial on a disposable runner.'
+}
 if ($Product -in 'navak','monitor','opencodexui' -and !$hosted) {
   throw 'Full clients require a disposable Windows hosted runner with its own Windows account.'
 }
@@ -137,6 +141,11 @@ function Get-OutsideCandidates {
   @(Get-Process -ErrorAction Stop | Where-Object { $_.ProcessName -match '^(msedgewebview2|OpenCodexUI|codex[-_].*|codex|navak[-_].*|conhost|OpenConsole|claude|node|crashpad_handler)$' } | ForEach-Object Id)
 }
 $previousClean=$true
+if ($AfterOpenCodexStart) {
+  # UI Automation runs only in this preparation process. The measured process starts
+  # subsequently, with the ordinary executable and arguments and without an observer attached.
+  & (Join-Path $PSScriptRoot 'setup-opencodexui-workspace.ps1') -Executable $exe.FullName -ArgsText $argsText -Working $working -Block $block -Output $outputDir -SettingsFile (Join-Path $child.LOCALAPPDATA 'Electron/settings.json')
+}
 $marker=if($ReadyMarker){Read-Marker $ReadyMarker}else{$null}
 for ($trial=1; $trial -le $Trials; $trial++) {
   if (!$previousClean) {
@@ -150,6 +159,10 @@ for ($trial=1; $trial -le $Trials; $trial++) {
     $bench.Launch($exe.FullName,$argsText,$working,$block)
     $bench.Observe($expectedTitle[$Product],60000)
     $record.visibleMs=$bench.VisibleMs; $record.responsiveMs=$bench.ResponsiveMs
+    if ($AfterOpenCodexStart) {
+      $record.phase='fresh-process-after-welcome-start'
+      $record.visibleMs=$null; $record.responsiveMs=$null
+    }
     $record.title=$bench.MainTitle; $record.windowClass=$bench.MainClass
     $record.workspaceState='needs-screenshot-review'
     $record.windowDimensions=$bench.Dimensions()

@@ -102,6 +102,11 @@ fn the_normal_palette_persists_private_storage_between_signed_host_processes() -
     let script =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/host_process/palette-window.ps1");
     let status = navak_win::spawn::command("powershell.exe")
+        .current_dir(case.path())
+        .env(
+            "PSModuleAnalysisCachePath",
+            case.path().join("powershell-module-cache"),
+        )
         .args(["-NoProfile", "-NonInteractive", "-File"])
         .arg(script)
         .arg(case.path())

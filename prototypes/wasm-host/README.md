@@ -4,7 +4,7 @@
 
 ## Запуск
 
-Из корня Navak в PowerShell 7.4 или новее, с Rust MSVC x64 и официальной командой `wasmtime.exe` версии 51.0.1 в PATH:
+Из корня Navak в PowerShell 7.4 или новее, с Rust MSVC x64 и официальной командой `wasmtime.exe` версии 51.0.2 в PATH:
 
 ```powershell
 pwsh -NoProfile -File prototypes/wasm-host/measure.ps1

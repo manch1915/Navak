@@ -93,6 +93,8 @@
     char *error = navak_compose(self.folder.fileSystemRepresentation, prompt.UTF8String);
     if (error) {
         [self append:@"Navak" text:[NSString stringWithUTF8String:error]];
+        if (self.smoke)
+            fprintf(stderr, "Navak smoke turn %d could not start: %s\n", self.turns + 1, error);
         navak_release_text(error);
         if (self.smoke)
             [self endLoop];
@@ -122,8 +124,15 @@
     if (!self.smoke)
         return;
     NSString *expected = self.turns == 0 ? @"Navak fixture reply" : @"Navak resumed reply";
-    if (!ok || ![message isEqualToString:expected] ||
-        ![self.transcript.string containsString:expected]) {
+    BOOL replyMatches = [message isEqualToString:expected];
+    BOOL rendered = [self.transcript.string containsString:expected];
+    if (!ok || !replyMatches || !rendered) {
+        if (!ok)
+            fprintf(stderr, "Navak smoke turn %d controller error: %s\n", self.turns + 1,
+                    message.UTF8String);
+        else
+            fprintf(stderr, "Navak smoke turn %d reply matches=%d, rendered=%d\n",
+                    self.turns + 1, (int)replyMatches, (int)rendered);
         [self endLoop];
     } else if (++self.turns == 2) {
         self.result = 0;
@@ -252,8 +261,10 @@ int navak_window_main(int smoke) {
             });
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 40 * NSEC_PER_SEC),
                            dispatch_get_main_queue(), ^{
-                             if (controller.turns < 2)
+                             if (controller.turns < 2) {
+                                 fprintf(stderr, "Navak smoke timed out after %d turns\n", controller.turns);
                                  [controller endLoop];
+                             }
                            });
         }
         [NSApp run];

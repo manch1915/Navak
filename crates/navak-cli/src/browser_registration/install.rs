@@ -237,9 +237,8 @@ mod tests {
         for exe in ["navak-engine.exe", "navak-browser-host.exe"] {
             fs::write(dir.path().join(exe), b"file presence fixture")?;
         }
-        let local = dir.path().join("Local данных");
+        let (local, extended) = super::super::fixture_spellings(&dir.path().join("Local данных"));
         fs::create_dir(&local)?;
-        let extended = fs::canonicalize(&local)?;
         let expected = manifest_path(&local);
         for (first, second) in [(&extended, &local), (&local, &extended)] {
             install_in(dir.path(), first, &keys, Family::Chromium)?;

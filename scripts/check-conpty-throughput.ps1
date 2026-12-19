@@ -4,6 +4,7 @@ param([ValidateSet('debug', 'release')] [string]$Profile = 'release')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $root
+& (Join-Path $PSScriptRoot 'test-conpty-throughput-report.ps1')
 $arguments = @('test', '--locked', '-p', 'navak-term', '--test', 'conpty', '--no-run', '--message-format=json-render-diagnostics')
 if ($Profile -eq 'release') { $arguments += '--release' }
 $artifacts = @(cargo @arguments | ForEach-Object {
@@ -14,6 +15,10 @@ $artifacts = @(cargo @arguments | ForEach-Object {
 })
 if ($LASTEXITCODE -or $artifacts.Count -ne 1) { throw 'Expected the compiled ConPTY test executable.' }
 $exe = Get-Item -LiteralPath $artifacts[0]
+$writer = Join-Path $exe.DirectoryName 'navak-test-burst-writer.exe'
+& rustc --edition=2024 -C opt-level=3 -o $writer (Join-Path $root 'crates/navak-term/tests/fixtures/burst_writer.rs')
+if ($LASTEXITCODE) { throw 'The benchmark writer did not compile.' }
+$env:NAVAK_TEST_BURST_WRITER = $writer
 & (Join-Path $PSScriptRoot 'conpty.ps1') $exe.DirectoryName
 $env:NAVAK_TEST_TERMINAL_NO_PROFILE = '1'
 $env:NAVAK_TEST_OFFSCREEN = '1'
@@ -22,9 +27,7 @@ if ($LASTEXITCODE) { throw 'Functional checks of the terminal backends failed.' 
 $output = @(& $exe.FullName a_50_mb_burst_should_pass_within_its_time_limit --exact --include-ignored --test-threads=1 --nocapture 2>&1)
 $exitCode = $LASTEXITCODE
 $output | Write-Output
-if ($exitCode) { throw "Terminal throughput test returned $exitCode." }
 $log = $output -join "`n"
-foreach ($variant in 'system','bundled') {
-    if (!$log.Contains("50 MB on the $variant ConPTY:")) { throw "Missing successful measurement for $variant ConPTY." }
-}
+& (Join-Path $PSScriptRoot 'check-conpty-throughput-report.ps1') -Report $log -Profile $Profile
+if ($exitCode) { throw "Terminal throughput test returned $exitCode." }
 if ($log -notmatch 'test result: ok\. 1 passed; 0 failed') { throw 'Expected one executed throughput test.' }

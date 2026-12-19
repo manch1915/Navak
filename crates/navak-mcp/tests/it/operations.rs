@@ -437,21 +437,21 @@ async fn killed_server_should_come_back_on_its_own_for_the_same_session() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn always_dying_server_should_back_off_with_growing_delays_then_fail() {
     let dir = tempfile::tempdir().unwrap();
-    let mut spec = fake_spec(dir.path(), "dying", &[("FAKE_MCP_EXIT_AFTER_MS", "150")]);
+    let exit_gate = dir.path().join("enable-exits");
+    let mut spec = fake_spec(
+        dir.path(),
+        "dying",
+        &[
+            ("FAKE_MCP_EXIT_AFTER_MS", "150"),
+            ("FAKE_MCP_EXIT_GATE", exit_gate.to_str().unwrap()),
+        ],
+    );
     spec.idle_stop_seconds = 0;
     let gateway = start_gateway(dir.path(), vec![spec]).await;
     let mut events = gateway.subscribe();
-    // The connection only starts the server. Its handshake reads the server's
-    // catalog, which a server that lives 150 ms may not give on a slow machine:
-    // a refused handshake is expected, and the crashes still follow.
-    let client = common::try_connect_with(
-        &gateway,
-        "dying",
-        rmcp::model::ProtocolVersion::LATEST_WITH_INITIALIZE,
-        "session-1",
-    )
-    .await
-    .ok();
+    // Observe crashes of an established server even when its first handshake is slow.
+    let (client, _) = connect(&gateway, "dying").await;
+    std::fs::write(&exit_gate, b"").unwrap();
 
     let mut delays = Vec::new();
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -479,8 +479,10 @@ async fn always_dying_server_should_back_off_with_growing_delays_then_fail() {
     }
     assert!(delays[3] <= 800, "{delays:?}");
 
-    // A manual restart starts over at the base delay.
+    // Establish the manually restarted server before starting its exit timer again.
+    std::fs::remove_file(&exit_gate).unwrap();
     gateway.restart_server(&name("dying")).await.unwrap();
+    std::fs::write(&exit_gate, b"").unwrap();
     let delay = loop {
         if let GatewayEvent::StateChanged {
             state: ServerState::Backoff,

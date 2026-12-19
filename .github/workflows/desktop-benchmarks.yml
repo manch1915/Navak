@@ -76,10 +76,22 @@ jobs:
             $size = (Get-ChildItem $exe[0].DirectoryName -File -Recurse | Measure-Object Length -Sum).Sum
             @{tag="v$env:BUILD_VERSION";setup=$setup.Name;downloadBytes=$setup.Length;setupSha256=(Get-FileHash $setup.FullName).Hash;payloadBytes=$size;appSha256=(Get-FileHash $paths.navak).Hash}|ConvertTo-Json|Set-Content "$dir/package.json"
           } else {
-            $paths.navak=./bench/windows/prepare-navak.ps1 -Tag $env:NAVAK_TAG -OutDir "$env:RUNNER_TEMP/client-navak"
+            $dir = Join-Path $env:RUNNER_TEMP 'client-navak'
+            & ./bench/windows/prepare-navak.ps1 -Tag $env:NAVAK_TAG -OutDir $dir | Out-Null
+            $exe = @(Get-ChildItem (Join-Path $dir 'unpacked') -Recurse -File -Filter navak-app.exe)
+            if ($exe.Count -ne 1) { throw 'Expected the published Navak desktop executable.' }
+            $paths.navak = $exe[0].FullName
           }
-          foreach($p in 'monitor','opencodexui') {
-            $paths[$p]=./bench/windows/prepare.ps1 -Product $p -OutDir "$env:RUNNER_TEMP/client-$p"
+          foreach ($p in 'monitor','opencodexui') {
+            $dir = Join-Path $env:RUNNER_TEMP "client-$p"
+            & ./bench/windows/prepare.ps1 -Product $p -OutDir $dir | Out-Null
+            $package = Get-Content -Raw -LiteralPath (Join-Path $dir 'package.json') | ConvertFrom-Json
+            $paths[$p] = (Get-Item -LiteralPath (Join-Path $dir 'payload' $package.executable)).FullName
+          }
+          foreach ($p in 'navak','monitor','opencodexui') {
+            if ($paths[$p] -isnot [string] -or !(Test-Path -LiteralPath $paths[$p] -PathType Leaf)) {
+              throw "Missing executable path for $p."
+            }
           }
           $paths|ConvertTo-Json|Set-Content "$env:RUNNER_TEMP/client-paths.json"
       - name: Measure all three clients sequentially on this VM
@@ -104,6 +116,13 @@ jobs:
             }
           }
           if ($failures.Count) { throw "Incomplete measurements for $($failures -join ', ')." }
+      - name: Measure OpenCodexUI workspace after ordinary Start
+        if: success()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $paths=Get-Content -Raw "$env:RUNNER_TEMP/client-paths.json"|ConvertFrom-Json -AsHashtable
+          ./bench/windows/measure.ps1 -Product opencodexui -Executable $paths.opencodexui -CodexBin "$env:RUNNER_TEMP/common-agent/codex.exe" -AfterOpenCodexStart -Trials 1 -Output "$env:RUNNER_TEMP/results/opencodexui-workspace"
       - name: Save observations
         if: always()
         uses: actions/upload-artifact@v4
@@ -113,6 +132,7 @@ jobs:
           path: |
             ${{ runner.temp }}/results/block.json
             ${{ runner.temp }}/results/*/environment.json
+            ${{ runner.temp }}/results/*/workspace-setup.json
             ${{ runner.temp }}/results/*/trial-*.json
             ${{ runner.temp }}/results/*/frame-*.png
             ${{ runner.temp }}/client-*/release.json

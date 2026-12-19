@@ -93,7 +93,7 @@ $results = [ordered]@{
     os = [Environment]::OSVersion.VersionString
     cpu = $env:PROCESSOR_IDENTIFIER
     target = $triple
-    wasmtime_crate = '51.0.1'
+    wasmtime_crate = '51.0.2'
     exe_bytes = [ordered]@{}
     exe_delta_bytes = [ordered]@{}
     memory_bytes = [ordered]@{}
@@ -130,8 +130,8 @@ try {
     if (!$RustOnly) {
         $cli = (Get-Command wasmtime.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
         $version = & $cli --version
-        if ($LASTEXITCODE -or $version -notmatch '^wasmtime 51\.0\.1(?:\s|$)') {
-            throw "Expected the official Wasmtime CLI 51.0.1, found '$version'."
+        if ($LASTEXITCODE -or $version -notmatch '^wasmtime 51\.0\.2(?:\s|$)') {
+            throw "Expected the official Wasmtime CLI 51.0.2, found '$version'."
         }
         $results.cli = $version
         $fixture = Join-Path $run 'guest.wasm'

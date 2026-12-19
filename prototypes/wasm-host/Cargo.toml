@@ -11,7 +11,7 @@ runtime = ["dep:wasmtime"]
 compiler = ["runtime", "wasmtime/cranelift"]
 
 [dependencies]
-wasmtime = { version = "=51.0.1", optional = true, default-features = false, features = ["std", "runtime"] }
+wasmtime = { version = "=51.0.2", optional = true, default-features = false, features = ["std", "runtime"] }
 
 # Match the release profile used for navak-engine.
 [profile.release]

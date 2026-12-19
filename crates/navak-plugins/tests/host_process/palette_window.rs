@@ -45,8 +45,9 @@ fn signed_commands_run_from_the_normal_palette_in_both_themes() -> TestResult {
             &shortcut_guest,
         ),
         (
-            "second",
-            manifest.replace("id = \"palette\"", "id = \"second\""),
+            // A distinctive package ID keeps the query unique across localized built-in commands.
+            "second-zqxj",
+            manifest.replace("id = \"palette\"", "id = \"second-zqxj\""),
             &guest,
         ),
         (
@@ -84,6 +85,11 @@ fn signed_commands_run_from_the_normal_palette_in_both_themes() -> TestResult {
     let script =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/host_process/palette-window.ps1");
     let status = navak_win::spawn::command("powershell.exe")
+        .current_dir(case.path())
+        .env(
+            "PSModuleAnalysisCachePath",
+            case.path().join("powershell-module-cache"),
+        )
         .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
         .arg(script)
         .arg(case.path())

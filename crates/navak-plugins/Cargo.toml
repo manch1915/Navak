@@ -27,7 +27,7 @@ tempfile = "3.27.0"
 thiserror = "2.0.21"
 toml = "1.2.3"
 url = "2.5.9"
-wasmtime = { version = "=51.0.1", default-features = false, features = ["std", "runtime", "cranelift", "component-model"], optional = true }
+wasmtime = { version = "=51.0.2", default-features = false, features = ["std", "runtime", "cranelift", "component-model"], optional = true }
 log = { version = "0.4", optional = true }
 wat = { version = "=1.263.0", optional = true }
 wit-component = { version = "=0.263.0", optional = true }
