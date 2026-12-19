@@ -1,0 +1,60 @@
+name: Compare Windows terminal output buffers
+on:
+  push:
+    branches: [bench/conpty-buffer]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: windows-2022
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [baseline-first, candidate-first]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: terminal-throughput-release
+      - name: Measure both configurations on the same Windows VM
+        shell: pwsh
+        env:
+          ORDER: ${{ matrix.order }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $output = New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP 'terminal-pipe')
+          $patch = 'bench/windows/system-output-64k.patch'
+          $order = if ($env:ORDER -eq 'baseline-first') { 'baseline','candidate' } else { 'candidate','baseline' }
+          $candidateExit = $null
+          foreach ($variant in $order) {
+            if ($variant -eq 'candidate') {
+              git apply --check $patch
+              if ($LASTEXITCODE) { throw 'Probe does not apply to the release sources.' }
+              git apply $patch
+              if ($LASTEXITCODE) { throw 'Could not select candidate.' }
+            }
+            $log = Join-Path $output.FullName "$variant.log"
+            pwsh -NoProfile -File scripts/check-conpty-throughput.ps1 -Profile release *> $log
+            $result = $LASTEXITCODE
+            Set-Content (Join-Path $output.FullName "$variant.exit") $result
+            "configuration=$variant exit=$result"
+            $rows = @(Select-String -LiteralPath $log -Pattern 'burst producer=')
+            $rows | ForEach-Object Line
+            if ($rows.Count -ne 6) { throw 'Incomplete terminal measurement.' }
+            if ($variant -eq 'candidate') {
+              $candidateExit = $result
+              git apply --reverse $patch
+              if ($LASTEXITCODE) { throw 'Could not restore baseline for the paired measurement.' }
+            }
+          }
+          if ($null -eq $candidateExit -or $candidateExit -ne 0) { throw 'The candidate missed a terminal requirement.' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: terminal-pipe-${{ matrix.order }}
+          path: ${{ runner.temp }}/terminal-pipe/
+          if-no-files-found: error
+          retention-days: 14

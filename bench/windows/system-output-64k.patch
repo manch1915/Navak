@@ -1,0 +1,34 @@
+diff --git a/crates/navak-win/src/pty.rs b/crates/navak-win/src/pty.rs
+--- a/crates/navak-win/src/pty.rs
++++ b/crates/navak-win/src/pty.rs
+@@ -108,8 +108,12 @@ impl PseudoConsole {
+         let coord = size.coord()?;
+         // Our input write end feeds the console's input read end, and the console's output
+         // write end feeds our output read end.
+-        let (console_input, input) = pipe()?;
+-        let (output, console_output) = pipe()?;
++        let (console_input, input) = pipe(0)?;
++        let output_buffer = match conpty.variant() {
++            ConptyVariant::System => 64 * 1024,
++            ConptyVariant::Bundled => 0,
++        };
++        let (output, console_output) = pipe(output_buffer)?;
+         let mut handle: HPCON = 0;
+         // SAFETY: both pipe handles are open and owned by this function for the whole call.
+         // Flags 0: no cursor inheritance, so the console never waits for a cursor position
+@@ -406,12 +410,12 @@ impl Drop for AttributeList {
+ }
+ 
+ /// An anonymous synchronous pipe: (read end, write end), neither inheritable.
+-fn pipe() -> Result<(OwnedHandle, OwnedHandle), Error> {
++fn pipe(buffer_size: u32) -> Result<(OwnedHandle, OwnedHandle), Error> {
+     let mut read: HANDLE = ptr::null_mut();
+     let mut write: HANDLE = ptr::null_mut();
+     // SAFETY: both out-pointers are live and writable; null security attributes make the
+-    // handles non-inheritable; 0 asks for the default buffer size.
+-    if unsafe { CreatePipe(&raw mut read, &raw mut write, ptr::null(), 0) } == 0 {
++    // handles non-inheritable; a zero size requests the system default.
++    if unsafe { CreatePipe(&raw mut read, &raw mut write, ptr::null(), buffer_size) } == 0 {
+         return Err(Error::last_os_error("CreatePipe"));
+     }
+     // SAFETY: on success both handles are fresh and owned by us alone.
