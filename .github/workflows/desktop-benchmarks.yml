@@ -19,6 +19,12 @@ on:
         description: Full source SHA of that artifact (required with release_run_id)
         required: false
         type: string
+      desktop_surface:
+        description: Ordinary interactive desktop of each disposable VM or a private desktop
+        required: false
+        type: choice
+        default: runner-input
+        options: [runner-input, private]
 permissions:
   contents: read
   actions: read
@@ -125,11 +131,17 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: ./bench/windows/ensure-webview2.ps1 -Receipt "$env:RUNNER_TEMP/webview2-runtime.json"
+      - name: Install the verified Monitor MSI on the disposable runner
+        if: inputs.desktop_surface == 'runner-input'
+        continue-on-error: true
+        shell: pwsh
+        run: ./bench/windows/install-monitor-on-runner.ps1
       - name: Measure all three clients sequentially on this VM
         id: baseline
         shell: pwsh
         env:
           REPLICA: ${{ matrix.replica }}
+          NAVAK_BENCH_RUNNER_DESKTOP: ${{ inputs.desktop_surface == 'runner-input' && 'input' || 'private' }}
         run: |
           $paths=Get-Content -Raw "$env:RUNNER_TEMP/client-paths.json"|ConvertFrom-Json -AsHashtable
           $orders=@('navak,monitor,opencodexui','monitor,opencodexui,navak','opencodexui,navak,monitor','opencodexui,monitor,navak','navak,opencodexui,monitor')
@@ -153,9 +165,29 @@ jobs:
         if: ${{ !cancelled() && steps.payloads.outcome == 'success' && steps.baseline.outputs.trees_closed == 'true' }}
         continue-on-error: true
         shell: pwsh
+        env:
+          NAVAK_BENCH_RUNNER_DESKTOP: ${{ inputs.desktop_surface == 'runner-input' && 'input' || 'private' }}
         run: |
           $paths=Get-Content -Raw "$env:RUNNER_TEMP/client-paths.json"|ConvertFrom-Json -AsHashtable
           ./bench/windows/measure.ps1 -Product opencodexui -Executable $paths.opencodexui -CodexBin "$env:RUNNER_TEMP/common-agent/codex.exe" -AfterOpenCodexStart -Trials 1 -Output "$env:RUNNER_TEMP/results/opencodexui-workspace"
+      - name: Contrast the same installed Monitor on a private desktop
+        if: ${{ !cancelled() && inputs.desktop_surface == 'runner-input' && steps.payloads.outcome == 'success' && steps.baseline.outputs.trees_closed == 'true' }}
+        continue-on-error: true
+        shell: pwsh
+        env:
+          NAVAK_BENCH_RUNNER_DESKTOP: private
+        run: |
+          $paths=Get-Content -Raw "$env:RUNNER_TEMP/client-paths.json"|ConvertFrom-Json -AsHashtable
+          ./bench/windows/measure.ps1 -Product monitor -Executable $paths.monitor -CodexBin "$env:RUNNER_TEMP/common-agent/codex.exe" -PrivateWebViewControl -Trials 1 -Output "$env:RUNNER_TEMP/results/monitor-private-control"
+      - name: Diagnose Monitor with explicit Job breakaway allowed
+        if: ${{ !cancelled() && inputs.desktop_surface == 'runner-input' && steps.payloads.outcome == 'success' && steps.baseline.outputs.trees_closed == 'true' }}
+        continue-on-error: true
+        shell: pwsh
+        env:
+          NAVAK_BENCH_RUNNER_DESKTOP: input
+        run: |
+          $paths=Get-Content -Raw "$env:RUNNER_TEMP/client-paths.json"|ConvertFrom-Json -AsHashtable
+          ./bench/windows/measure.ps1 -Product monitor -Executable $paths.monitor -CodexBin "$env:RUNNER_TEMP/common-agent/codex.exe" -WebViewBreakawayControl -Trials 1 -Output "$env:RUNNER_TEMP/results/monitor-breakaway-control"
       - name: Save observations
         if: always()
         uses: actions/upload-artifact@v4
@@ -166,6 +198,7 @@ jobs:
             ${{ runner.temp }}/results/block.json
             ${{ runner.temp }}/build-source.json
             ${{ runner.temp }}/webview2-runtime.json
+            ${{ runner.temp }}/monitor-msi.json
             ${{ runner.temp }}/results/*/environment.json
             ${{ runner.temp }}/results/*/workspace-setup.json
             ${{ runner.temp }}/results/*/trial-*.json
