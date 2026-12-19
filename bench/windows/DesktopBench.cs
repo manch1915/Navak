@@ -88,6 +88,24 @@ public sealed class DesktopBench : IDisposable
         return result;
     }
     public bool Capture(IntPtr target) {return OnDesktop(delegate {return PrintWindow(Window,target,2);});}
+    public sealed class WindowEvidence {public uint pid; public string title, windowClass; public int width,height;}
+    public WindowEvidence[] FailureWindows() {
+        return OnDesktop(delegate {
+            var ids=Pids(); var list=new List<WindowEvidence>(); var fallback=IntPtr.Zero; long largest=0; bool current=false;
+            EnumDesktopWindows(desktop,delegate(IntPtr h,IntPtr unused) {
+                uint pid; GetWindowThreadProcessId(h,out pid); Rect r;
+                if(!ids.Contains(pid)||!IsWindowVisible(h)||!GetWindowRect(h,out r)||r.r<=r.l||r.b<=r.t)return true;
+                var title=new StringBuilder(256); var cls=new StringBuilder(256);
+                GetWindowText(h,title,title.Capacity); GetClassName(h,cls,cls.Capacity);
+                list.Add(new WindowEvidence{pid=pid,title=title.ToString(),windowClass=cls.ToString(),width=r.r-r.l,height=r.b-r.t});
+                if(h==Window)current=true;
+                long area=(long)(r.r-r.l)*(r.b-r.t); if(area>largest){largest=area;fallback=h;}
+                return true;
+            },IntPtr.Zero);
+            if(!current) Window=fallback;
+            return list.ToArray();
+        });
+    }
     public bool CloseMain() {return OnDesktop(CloseOnDesktop);}
     bool CloseOnDesktop() {
         var pid=MainPid;
