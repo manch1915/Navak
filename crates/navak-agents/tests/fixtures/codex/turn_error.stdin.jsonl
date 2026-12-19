@@ -1,0 +1,4 @@
+{"method":"initialize","id":1,"params":{"clientInfo":{"name":"navak_fixture","version":"0.1.0"},"capabilities":{"experimentalApi":true}}}
+{"method":"initialized"}
+{"method":"thread/start","id":2,"params":{"cwd":"C:\\Users\\user\\AppData\\Local\\Temp\\navak-codex-q05du10g\\ws","model":"gpt-6-luna","sandbox":"read-only","approvalPolicy":"on-request","approvalsReviewer":"user","ephemeral":true}}
+{"method":"turn/start","id":3,"params":{"threadId":"b0000000-0000-4000-8000-a58696adc765","input":[{"type":"text","text":"Reply with: pong","text_elements":[]}],"model":"navak-no-such-model"}}

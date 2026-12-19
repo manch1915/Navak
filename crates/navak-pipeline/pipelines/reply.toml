@@ -1,0 +1,55 @@
+# Built-in pipeline for a reply to a client.
+#
+# The owner may put a file of the same shape next to the settings to override it. Every step
+# is listed exactly once and in this order; a step that is not needed is turned off with
+# `required = false`, never left out. `approved`, `sent` and `verified` cannot be turned off,
+# and the actor of each step is fixed: a file that lets the agent approve does not load.
+#
+# - `duplicate_window_hours`: the same text to the same recipient over the same channel is
+#   refused for this long after the first send (at least 24).
+# - `verify_window_minutes`: how long after the send the channel is searched for the message.
+# - `prompt` of an agent step goes into the description of the `navak/propose_reply` tool:
+#   that description is how the rules reach the agent.
+
+name = "reply"
+version = 1
+duplicate_window_hours = 24
+verify_window_minutes = 10
+
+[[steps]]
+id = "facts_listed"
+actor = "agent"
+required = true
+prompt = "List every factual claim of the reply in `facts`, each with its source: a file path, a mail id or a page address. Take facts only from the owner's profile notes and the thread itself; do not invent experience, numbers, dates or prices."
+
+[[steps]]
+id = "proofread"
+actor = "agent"
+required = true
+prompt = "Proofread the reply before proposing it: spelling, tone, names and every number against its source. Put what you changed or doubt into `proofread.notes` and set `proofread.done`."
+
+[[steps]]
+id = "translated"
+actor = "agent"
+required = true
+prompt = "Write `text` in the recipient's language and give `language` as its code. Unless that language is Russian, put a faithful Russian translation for the owner into `translation_ru`."
+
+[[steps]]
+id = "owner_checked_facts"
+actor = "owner"
+required = true
+
+[[steps]]
+id = "approved"
+actor = "owner"
+required = true
+
+[[steps]]
+id = "sent"
+actor = "engine"
+required = true
+
+[[steps]]
+id = "verified"
+actor = "engine"
+required = true

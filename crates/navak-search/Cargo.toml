@@ -1,0 +1,27 @@
+[package]
+name = "navak-search"
+description = "Full-text index over agent session history: redacted text, Russian and English stemming, filters by project, agent, tool and date"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Only what an on-disk index with stored, compressed excerpts and stemming needs:
+# `mmap` is the on-disk directory and its writer lock, `lz4-compression` keeps the
+# stored redacted text small, `stemmer` brings the Snowball stemmers. Left out:
+# `stopwords` (stop words are off), `columnar-zstd-compression` (pulls the C zstd
+# build for fast-field compression we do not need on a few i64 columns).
+tantivy = { version = "0.27.0", default-features = false, features = ["mmap", "lz4-compression", "stemmer"] }
+# The stemmers tantivy already builds; used directly to pick Russian or English per word.
+frostem = { version = "1.20260804.0", default-features = false, features = ["english", "russian"] }
+navak-redact = { path = "../navak-redact" }
+thiserror = "2.0.21"
+
+[dev-dependencies]
+tempfile = "3.27.0"

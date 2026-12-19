@@ -1,0 +1,14 @@
+[Unit]
+Description=Navak session engine
+StartLimitIntervalSec=60s
+StartLimitBurst=3
+
+[Service]
+Type=exec
+ExecStart=%h/.local/bin/navak-engine --foreground
+Restart=on-failure
+RestartSec=5s
+RestartPreventExitStatus=3
+
+[Install]
+WantedBy=default.target

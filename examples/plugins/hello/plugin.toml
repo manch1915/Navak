@@ -1,0 +1,10 @@
+format = 1
+id = "hello"
+name = "Hello"
+version = "0.1.0"
+publisher = "navak-example"
+api = "0.1.0"
+
+[[panels]]
+id = "greeting"
+title = "Greeting"

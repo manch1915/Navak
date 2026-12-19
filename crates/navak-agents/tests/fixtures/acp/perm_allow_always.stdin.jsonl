@@ -1,0 +1,6 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false},"clientInfo":{"name":"navak","title":"Navak","version":"0.1.0"}}}
+{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"<HOME>\\AppData\\Local\\Temp\\navak-acp-jvcjc8m2\\ws","mcpServers":[]}}
+{"jsonrpc":"2.0","id":3,"method":"session/set_config_option","params":{"sessionId":"ses_fixture_b7b4e17aa9c7","configId":"model","value":"opencode/deepseek-v4.1-flash-free"}}
+{"jsonrpc":"2.0","id":4,"method":"session/prompt","params":{"sessionId":"ses_fixture_b7b4e17aa9c7","prompt":[{"type":"text","text":"Run the shell command `echo navak-acp` exactly once with your shell tool, then reply with its output and nothing else."}]}}
+{"jsonrpc":"2.0","id":0,"result":{"outcome":{"outcome":"selected","optionId":"always"}}}
+{"jsonrpc":"2.0","id":5,"method":"session/prompt","params":{"sessionId":"ses_fixture_b7b4e17aa9c7","prompt":[{"type":"text","text":"Run `echo navak-acp` once more and reply with its output."}]}}

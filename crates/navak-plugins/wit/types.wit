@@ -1,0 +1,65 @@
+package navak:plugin@0.1.0;
+
+/// Data shared by the host and plugins.
+interface types {
+    /// A palette command. It must also be declared in plugin.toml.
+    record command {
+        id: string,
+        title: string,
+        keybinding: option<string>,
+    }
+
+    /// A one-line text field of a panel.
+    record field {
+        id: string,
+        label: string,
+        value: string,
+        placeholder: option<string>,
+    }
+
+    /// A button: pressing it calls `on-action` with `action` and `payload`.
+    record button {
+        action: string,
+        label: string,
+        payload: string,
+    }
+
+    /// What a node is. Only `list` and `row` have children.
+    variant node-kind {
+        text(string),
+        heading(string),
+        %list,
+        row,
+        button(button),
+        field(field),
+        divider,
+    }
+
+    /// One node of a flattened tree. WIT has no recursive types, so children are indexes
+    /// into `panel.nodes`; every child index is larger than its parent's.
+    record node {
+        kind: node-kind,
+        children: list<u32>,
+    }
+
+    /// A declarative panel or tool card: node 0 is the root. The host refuses a tree past
+    /// its limits (side panel: 2000 nodes, depth 16, 256 KiB of text; tool card: 200 nodes,
+    /// depth 8, 32 KiB).
+    record panel {
+        nodes: list<node>,
+    }
+
+    /// A field value sent back with an action.
+    record field-value {
+        id: string,
+        value: string,
+    }
+
+    /// A tool call in the feed, for a tool declared in plugin.toml.
+    record tool-call {
+        session: string,
+        tool: string,
+        input-json: string,
+        output-json: option<string>,
+    }
+}

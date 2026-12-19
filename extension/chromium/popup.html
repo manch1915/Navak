@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Navak</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <svg class="brand" viewBox="0 0 512 512" aria-hidden="true">
+        <path d="M96 328h320l-48 64H144zM256 112v184H132z" fill="currentColor"/>
+        <path d="M276 152v144h96z" fill="currentColor" opacity=".65"/>
+      </svg>
+      <span class="wordmark" data-i18n="actionTitle"></span>
+      <span id="tabs" role="img" aria-labelledby="tabsLabel" tabindex="0" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="7" y="7" width="14" height="13" rx="2"/><path d="M16 4H5a2 2 0 0 0-2 2v9"/>
+        </svg>
+        <span id="tabsLabel" class="tooltip"></span>
+        <span id="tabCount"></span>
+      </span>
+    </header>
+
+    <main>
+      <div class="status-row">
+        <span id="indicator" aria-hidden="true"></span>
+        <h1 id="status" aria-live="polite" aria-atomic="true" tabindex="-1"></h1>
+        <button id="reconnect" type="button" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 5v5h-5M20 10a8 8 0 1 0 0 5"/>
+          </svg>
+        </button>
+      </div>
+      <p id="error" class="detail" hidden></p>
+
+      <section id="pair" aria-labelledby="status" hidden>
+        <p class="code" id="pairCode"></p>
+        <p class="detail" id="pairHint" data-i18n="pairHint"></p>
+        <button id="pairAllow" class="primary" type="button" aria-describedby="pairHint">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m9 15 6-6m-4-2 2-2a4.2 4.2 0 0 1 6 6l-2 2m-4 4-2 2a4.2 4.2 0 0 1-6-6l2-2"/>
+          </svg>
+          <span data-i18n="pairAllow"></span>
+        </button>
+      </section>
+    </main>
+
+    <footer>
+      <button id="stop" class="control" type="button" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+        <span data-i18n="stopButton"></span>
+        <kbd id="shortcut" hidden></kbd>
+      </button>
+      <button id="resume" class="control" type="button" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5 19 12 7 19.5z"/></svg>
+        <span id="resumeLabel" data-i18n="resumeButton"></span>
+      </button>
+    </footer>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

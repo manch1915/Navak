@@ -1,0 +1,33 @@
+---
+import dark from '../../../docs/images/main-dark.png';
+import light from '../../../docs/images/main-light.png';
+
+interface Props { alt: string; zoomLabel: string }
+const { alt, zoomLabel } = Astro.props;
+---
+
+<div class="window-preview">
+  {[{ image: dark, hidden: 'light:sl-hidden' }, { image: light, hidden: 'dark:sl-hidden' }].map(({ image, hidden }) => (
+    <a class={hidden} href={image.src} title={zoomLabel} aria-label={`${zoomLabel}. ${alt}`}>
+      <img src={image.src} width={image.width} height={image.height} {alt} decoding="async" />
+    </a>
+  ))}
+</div>
+
+<style>
+  :global(main:has(.window-preview) .hero) {
+    grid-template-columns: 100%;
+    padding-block: clamp(1rem, 3vw, 2.5rem);
+  }
+
+  .window-preview img {
+    cursor: zoom-in;
+    width: 100%;
+    height: auto;
+    margin: 0;
+    vertical-align: middle;
+    border-radius: 0.5rem;
+    outline: 1px solid var(--sl-color-hairline);
+    outline-offset: -1px;
+  }
+</style>

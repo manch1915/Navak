@@ -1,0 +1,21 @@
+[package]
+name = "wasm-host-budget"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[features]
+runtime = ["dep:wasmtime"]
+compiler = ["runtime", "wasmtime/cranelift"]
+
+[dependencies]
+wasmtime = { version = "=51.0.1", optional = true, default-features = false, features = ["std", "runtime"] }
+
+# Match the release profile used for navak-engine.
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

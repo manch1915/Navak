@@ -1,0 +1,28 @@
+package navak:plugin@0.1.0;
+
+/// A Navak plugin. It imports only `host`: no WASI environment variables, no file system,
+/// no sockets and no processes are linked in, so a plugin has none of them by default.
+world plugin {
+    use types.{command, panel, field-value, tool-call};
+
+    import host;
+
+    /// Called once per instance before other exports. Return a subset of the records
+    /// declared in plugin.toml, in registration order. Each id may occur once. The title
+    /// and optional keybinding must match its declaration exactly. An invalid record
+    /// rejects the entire list.
+    export activate: func() -> result<list<command>, string>;
+
+    /// Runs a declared command; `args` is JSON.
+    export run-command: func(id: string, args: string) -> result<_, string>;
+
+    /// Draws a declared panel from the plugin's `state` text.
+    export render-panel: func(panel-id: string, state: string) -> result<panel, string>;
+
+    /// A button of a declared panel was pressed.
+    export on-action: func(panel-id: string, action: string, payload: string, fields: list<field-value>) -> result<_, string>;
+
+    /// Draws a card for a declared tool, or none to keep the default card. The host caches
+    /// the result per call: scrolling the feed does not call the plugin.
+    export render-tool-card: func(call: tool-call) -> result<option<panel>, string>;
+}

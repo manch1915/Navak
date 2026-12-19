@@ -1,0 +1,42 @@
+:root {
+  color-scheme: light dark;
+  --paper: #fafaf9;
+  --ink: #282a2d;
+  --heading: #202225;
+  --muted: #545960;
+  --line: #d1d3d5;
+  --inset: #eeefef;
+  background: var(--paper);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #252628;
+    --ink: #dcdddf;
+    --heading: #edeef0;
+    --muted: #b8babe;
+    --line: #52555a;
+    --inset: #303235;
+  }
+}
+
+.markdown-body {
+  margin: 0 auto;
+  padding: 1.25rem 1.5rem;
+  max-width: 72ch;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font: 1rem/1.55 "Segoe UI", system-ui, sans-serif;
+}
+
+.markdown-body > :first-child { margin-top: 0; }
+.markdown-body :is(h1, h2, h3, h4) { color: var(--heading); font-weight: 600; line-height: 1.25; }
+.markdown-body h1 { font-size: 1.85rem; }
+.markdown-body h2 { font-size: 1.4rem; margin: 1.25em 0 .5em; }
+.markdown-body :is(pre, code) { font-family: Consolas, monospace; }
+.markdown-body pre { overflow: auto; padding: .75em; background: var(--inset); border-radius: .35em; }
+.markdown-body img { max-width: 100%; height: auto; }
+.markdown-body table { display: block; overflow: auto; border-collapse: collapse; }
+.markdown-body :is(th, td) { border: 1px solid var(--line); padding: .25em .5em; }
+.markdown-body th { background: var(--inset); }
+.markdown-body blockquote { margin-inline: 0; color: var(--muted); border-inline-start: .2em solid var(--line); padding-inline-start: 1em; }

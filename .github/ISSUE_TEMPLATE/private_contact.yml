@@ -1,0 +1,14 @@
+name: Private contact request
+description: Ask a maintainer for a private channel to discuss a conduct concern
+title: Private contact request
+body:
+  - type: markdown
+    attributes:
+      value: This issue is public. Keep the names, evidence and details of your report for the private conversation.
+  - type: checkboxes
+    id: contact
+    attributes:
+      label: Contact
+      options:
+        - label: Please let me know how to contact a maintainer privately.
+          required: true

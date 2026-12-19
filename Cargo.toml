@@ -1,0 +1,49 @@
+[workspace]
+resolver = "3"
+members = ["crates/navak-*"]
+
+[workspace.package]
+license = "Apache-2.0"
+version = "0.1.1"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+repository = "https://github.com/manch1915/Navak"
+
+[workspace.dependencies]
+navak-core = { path = "crates/navak-core" }
+navak-win = { path = "crates/navak-win" }
+navak-agents = { path = "crates/navak-agents" }
+navak-store = { path = "crates/navak-store" }
+navak-ipc = { path = "crates/navak-ipc" }
+navak-sessions = { path = "crates/navak-sessions" }
+navak-notify = { path = "crates/navak-notify" }
+navak-mcp = { path = "crates/navak-mcp" }
+
+[workspace.lints.rust]
+missing_docs = "warn"
+unsafe_code = "deny"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+dbg_macro = "deny"
+todo = "deny"
+redundant_clone = "warn"
+needless_collect = "warn"
+large_enum_variant = "warn"
+
+# Full debug info for every dependency is what grew `target` to hundreds of GB and slowed linking.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

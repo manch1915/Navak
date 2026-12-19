@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+test "$(pwd -P)" = "$(cd "$NAVAK_SMOKE_WORKSPACE" && pwd -P)"
+test "$1" = exec && test "$2" = --sandbox && test "$3" = read-only
+test "$4" = -c && test "$5" = 'approval_policy="never"'
+shift 5
+test "$1" = --ignore-user-config
+test "$2" = -c && test "$3" = 'mcp_servers={}'
+test "$4" = -c && test "$5" = 'web_search="disabled"'
+test "$6" = --skip-git-repo-check && test "$7" = --json
+shift 7
+id=11111111-0000-4000-8000-000000000001
+prompt=$(cat)
+if [ "$#" = 1 ] && [ "$1" = - ] && [ "$prompt" = 'Start smoke conversation' ]; then
+    reply='Navak fixture reply'
+elif [ "$#" = 3 ] && [ "$1" = resume ] && [ "$2" = "$id" ] && [ "$3" = - ] && [ "$prompt" = 'Continue smoke conversation' ]; then
+    reply='Navak resumed reply'
+else
+    exit 2
+fi
+printf '{"type":"thread.started","thread_id":"%s"}\n' "$id"
+printf '{"type":"item.completed","item":{"type":"agent_message","text":"%s"}}\n' "$reply"
+printf '{"type":"turn.completed"}\n'

@@ -1,0 +1,22 @@
+[package]
+name = "navak-notify"
+description = "Desktop notifications for Navak"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror = "2.0.21"
+
+[target."cfg(windows)".dependencies]
+windows = { version = "0.101.0", default-features = false, features = ["std", "UI_Notifications", "Data_Xml_Dom"] }
+windows-registry = "0.101.0"
+
+[target."cfg(windows)".dev-dependencies]
+navak-win.workspace = true

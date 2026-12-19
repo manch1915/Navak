@@ -1,0 +1,5 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false},"clientInfo":{"name":"navak","title":"Navak","version":"0.1.0"}}}
+{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"<HOME>\\AppData\\Local\\Temp\\navak-acp-o8u1g5xn\\ws","mcpServers":[]}}
+{"jsonrpc":"2.0","id":3,"method":"session/set_config_option","params":{"sessionId":"ses_fixture_f41d91e80288","configId":"model","value":"opencode/deepseek-v4.1-flash-free"}}
+{"jsonrpc":"2.0","id":4,"method":"session/prompt","params":{"sessionId":"ses_fixture_f41d91e80288","prompt":[{"type":"text","text":"Write the numbers from 1 to 400 in words, one per line."}]}}
+{"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId":"ses_fixture_f41d91e80288"}}

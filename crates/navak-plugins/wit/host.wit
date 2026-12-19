@@ -1,0 +1,38 @@
+package navak:plugin@0.1.0;
+
+/// What the host offers. Every function except `log` needs the matching permission in
+/// plugin.toml and the owner's confirmation; without it the call returns `denied`.
+interface host {
+    /// Why a host call failed.
+    variant host-error {
+        /// The permission is not granted.
+        denied,
+        /// A size or rate limit was hit.
+        limit,
+        /// Anything else, in a few words.
+        failed(string),
+    }
+
+    enum log-level { debug, info, warn, error }
+
+    /// Writes to the engine log under the plugin's id. Always allowed, rate-limited.
+    log: func(level: log-level, message: string);
+
+    /// Permission `storage`: the plugin's own key-value storage.
+    storage-get: func(key: string) -> result<option<string>, host-error>;
+    storage-set: func(key: string, value: string) -> result<_, host-error>;
+
+    /// Permission `read_session`: the feed of a session as JSON.
+    read-session: func(session: string) -> result<string, host-error>;
+
+    /// Permission `send_to_session`: queues a message as the person would.
+    send-to-session: func(session: string, text: string) -> result<_, host-error>;
+
+    /// Permission `http_hosts`: an HTTPS GET to one of the listed hosts, through the engine,
+    /// with a bounded response.
+    http-fetch: func(url: string) -> result<string, host-error>;
+
+    /// Permission `outbox_propose`: proposes an outside action. It runs only after the owner
+    /// confirms it in the outbox; the returned id is the proposal, not a result.
+    outbox-propose: func(kind: string, summary: string, payload-json: string) -> result<string, host-error>;
+}

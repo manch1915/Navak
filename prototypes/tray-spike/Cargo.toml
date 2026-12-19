@@ -1,0 +1,22 @@
+[package]
+name = "tray-spike"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Measurement prototype: a notification-area icon on its own thread next to tokio"
+
+# Standalone: not part of the main workspace, own Cargo.lock and target dir
+# (CARGO_TARGET_DIR=C:/Projects/navak/target/tray-spike).
+[workspace]
+
+[dependencies]
+navak-core = { path = "../../crates/navak-core" }
+navak-win = { path = "../../crates/navak-win" }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time", "signal"] }
+tray-icon = { version = "0.28.0", default-features = false }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

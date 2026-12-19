@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Navak Engine
+Name[ru]=Движок Navak
+Comment=Start the local Navak engine when you sign in
+Comment[ru]=Запуск локального движка при входе в графический сеанс
+TryExec=navak-engine
+Exec=navak-engine --foreground
+Terminal=false

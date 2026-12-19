@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Navak third-party licenses</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.5rem; }
+  .licenses-list { padding-left: 1.2rem; }
+  .license-used-by { margin: 0 0 .5rem; }
+  pre { white-space: pre-wrap; background: #f4f4f4; padding: .8rem; border-radius: 6px; font-size: 13px; }
+  @media (prefers-color-scheme: dark) { body { background: #161616; color: #ddd; } pre { background: #222; } a { color: #8ab4ff; } }
+</style>
+</head>
+<body>
+<h1>Third-party licenses</h1>
+<p>Navak itself is licensed under Apache-2.0. It includes the following third-party software.</p>
+
+<h2>Overview</h2>
+<ul class="licenses-overview">
+{{#each overview}}
+  <li><a href="#{{id}}">{{name}}</a> ({{count}})</li>
+{{/each}}
+</ul>
+
+<h2>Licenses</h2>
+<ul class="licenses-list">
+{{#each licenses}}
+  <li class="license" id="{{id}}">
+    <h3>{{name}}</h3>
+    <ul class="license-used-by">
+    {{#each used_by}}
+      <li><a href="{{#if crate.repository}}{{crate.repository}}{{else}}https://crates.io/crates/{{crate.name}}{{/if}}">{{crate.name}} {{crate.version}}</a></li>
+    {{/each}}
+    </ul>
+    <pre class="license-text">{{text}}</pre>
+  </li>
+{{/each}}
+</ul>
+</body>
+</html>

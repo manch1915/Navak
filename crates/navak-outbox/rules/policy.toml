@@ -1,0 +1,17 @@
+# Built-in tool rules. The owner's rules are added to these; the strictest action wins,
+# deny > ask > allow, so an owner's rule cannot make these less strict.
+#
+# Fields: id, action (allow | ask | deny), one target (tool = "Bash", mcp = "server/tool",
+# class = "git_push" | "outward" | "safe" | ...), at most one pattern (command, path, args),
+# scope, expires, note, and match / not_match examples run when the file is loaded.
+# No rule applies: ask.
+
+version = 1
+
+[[rule]]
+id = "outward-ask"
+action = "ask"
+class = "outward"
+note = "Actions that leave the machine wait for confirmation in the Outbox."
+match = ["git push", "gh pr create", { server = "gmail", tool = "send_email" }]
+not_match = ["git status", "cargo build", { server = "gmail", tool = "search_threads" }]

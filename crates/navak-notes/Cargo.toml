@@ -1,0 +1,18 @@
+[package]
+name = "navak-notes"
+description = "Reads, previews and saves agent instruction files (CLAUDE.md, AGENTS.md) and a folder of markdown memory notes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ring = "0.17.14"
+navak-redact = { version = "0.1.1", path = "../navak-redact" }
+tempfile = "3.27.0"
+thiserror = "2.0.21"

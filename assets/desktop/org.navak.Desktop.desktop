@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Navak Desktop
+Comment=Chat using your local Codex CLI
+Comment[ru]=Переписка через локальный Codex CLI
+Exec=/usr/bin/navak-desktop
+TryExec=/usr/bin/navak-desktop
+Icon=org.navak.Desktop
+Terminal=false
+Categories=Development;

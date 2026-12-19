@@ -1,0 +1,602 @@
+# Built-in rules for classifying shell commands.
+#
+# [[program]] describes how a program reads options, so a subcommand is found behind
+# options that come before it (`git -C . push`, `gh --repo o/r pr create`).
+#   value_options    options that take the next word as their value
+#   flags            options without a value
+#   unsafe_options   options that change what the program runs; a `safe` rule does not apply
+#   unsafe_env       environment variable prefixes with the same effect
+#   options_anywhere options may stand between subcommand words, not only before them
+#   powershell_params parameters in any case and by prefix, `-Name:value`
+#   known_subcommands every subcommand the program has; another first word may be something
+#                    the user defined (a git alias or a `git-<name>` program) and says so
+# The top-level unsafe_env lists variable prefixes that do the same for every program.
+# An option before the subcommand that is in neither list makes the subcommand uncertain.
+#
+# [[rule]] gives a class. Fields:
+#   programs, subcommands (alternatives, words separated by spaces), exact_subcommand (the
+#   subcommand is every word that is not an option), except_subcommands,
+#   when_any (fires if any option is present), unless_any (fires if none is present),
+#   option_values (fires if an option has one of the values), target (remote_host_path or
+#   external_url), reason, match and not_match examples. Examples are `bash` command lines
+#   unless written as { command = "...", shell = "cmd" | "powershell" }.
+# When several rules match, the strictest class wins. A `safe` rule applies only when it is
+# certain; anything no rule lists is `unknown`.
+
+version = 1
+
+# Variables that name a program to run, a file for a shell to read first, or where programs
+# are looked up. Set before a command (or a wrapping shell), they make it run something else.
+unsafe_env = ["GIT_", "PAGER", "MANPAGER", "EDITOR", "VISUAL", "LESSOPEN", "LESSCLOSE", "BASH_ENV", "ENV", "BASH_FUNC_", "SHELLOPTS", "BASHOPTS", "PS4", "PROMPT_COMMAND", "IFS", "PATH", "COMSPEC", "SHELL", "LD_", "DYLD_", "SSH_ASKPASS", "NODE_OPTIONS", "PYTHONSTARTUP", "PYTHONPATH", "PERL5OPT", "PERL5LIB", "RUBYOPT"]
+
+# ---------------------------------------------------------------- programs
+
+[[program]]
+names = ["git"]
+value_options = ["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix", "--exec-path", "--list-cmds", "--attr-source"]
+flags = ["--no-pager", "-P", "-p", "--paginate", "--bare", "--no-replace-objects", "--literal-pathspecs", "--glob-pathspecs", "--noglob-pathspecs", "--icase-pathspecs", "--no-optional-locks", "--no-lazy-fetch", "--no-advice", "--version", "--help", "-v", "-h", "--html-path", "--man-path", "--info-path"]
+unsafe_options = ["-c", "--config-env", "--exec-path"]
+unsafe_env = ["GIT_"]
+# Git's own commands (`git --list-cmds=main`, and the ones shipped as scripts). Git never lets
+# an alias shadow one of them, so any other first word may be an alias that runs anything.
+known_subcommands = ["add", "am", "annotate", "apply", "archimport", "archive", "backfill", "bisect", "blame", "branch", "bugreport", "bundle", "cat-file", "check-attr", "check-ignore", "check-mailmap", "check-ref-format", "checkout", "checkout-index", "cherry", "cherry-pick", "citool", "clean", "clone", "column", "commit", "commit-graph", "commit-tree", "config", "count-objects", "credential", "credential-cache", "credential-store", "cvsexportcommit", "cvsimport", "cvsserver", "daemon", "describe", "diagnose", "diff", "diff-files", "diff-index", "diff-pairs", "diff-tree", "difftool", "fast-export", "fast-import", "fetch", "fetch-pack", "filter-branch", "fmt-merge-msg", "for-each-ref", "for-each-repo", "format-patch", "fsck", "fsck-objects", "gc", "get-tar-commit-id", "grep", "gui", "hash-object", "help", "history", "hook", "http-backend", "http-fetch", "http-push", "imap-send", "index-pack", "init", "init-db", "instaweb", "interpret-trailers", "last-modified", "log", "ls-files", "ls-remote", "ls-tree", "mailinfo", "mailsplit", "maintenance", "merge", "merge-base", "merge-file", "merge-index", "merge-one-file", "merge-tree", "mergetool", "mktag", "mktree", "multi-pack-index", "mv", "name-rev", "notes", "p4", "pack-objects", "pack-redundant", "pack-refs", "patch-id", "prune", "prune-packed", "pull", "push", "quiltimport", "range-diff", "read-tree", "rebase", "receive-pack", "reflog", "refs", "remote", "repack", "replace", "replay", "repo", "request-pull", "rerere", "reset", "restore", "rev-list", "rev-parse", "revert", "rm", "send-email", "send-pack", "shortlog", "show", "show-branch", "show-index", "show-ref", "sparse-checkout", "stage", "stash", "status", "stripspace", "submodule", "subtree", "svn", "switch", "symbolic-ref", "tag", "unpack-file", "unpack-objects", "update-index", "update-ref", "update-server-info", "upload-archive", "upload-pack", "var", "verify-commit", "verify-pack", "verify-tag", "version", "whatchanged", "worktree", "write-tree"]
+
+[[program]]
+names = ["gh"]
+value_options = ["-R", "--repo", "--hostname"]
+flags = ["--help", "-h", "--version"]
+options_anywhere = true
+
+[[program]]
+names = ["glab"]
+value_options = ["-R", "--repo"]
+options_anywhere = true
+
+[[program]]
+names = ["curl"]
+value_options = ["-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "--data-ascii", "--json", "-F", "--form", "--form-string", "-H", "--header", "-X", "--request", "-o", "--output", "-u", "--user", "-A", "--user-agent", "-e", "--referer", "-b", "--cookie", "-c", "--cookie-jar", "-T", "--upload-file", "-x", "--proxy", "-K", "--config", "-w", "--write-out", "-m", "--max-time", "--connect-timeout", "-r", "--range", "-E", "--cert", "--key", "--cacert", "--resolve", "--connect-to", "-U", "--proxy-user", "--retry", "-z", "--time-cond", "--variable", "--oauth2-bearer", "--mail-from", "--mail-rcpt", "--expand-data", "--expand-json", "--url-query", "-Q", "--quote"]
+options_anywhere = true
+
+[[program]]
+names = ["wget"]
+value_options = ["-O", "--output-document", "-o", "--output-file", "-P", "--directory-prefix", "--header", "-U", "--user-agent", "--post-data", "--post-file", "--body-data", "--body-file", "--method", "-e", "--execute", "-t", "--tries", "-T", "--timeout"]
+options_anywhere = true
+
+[[program]]
+names = ["invoke-webrequest", "invoke-restmethod", "iwr", "irm"]
+value_options = ["-Uri", "-Method", "-Body", "-InFile", "-Headers", "-ContentType", "-OutFile", "-Credential", "-WebSession", "-SessionVariable", "-UserAgent", "-TimeoutSec", "-Form", "-Proxy"]
+flags = ["-UseBasicParsing", "-UseDefaultCredentials", "-PassThru", "-SkipCertificateCheck"]
+options_anywhere = true
+powershell_params = true
+
+[[program]]
+names = ["send-mailmessage"]
+options_anywhere = true
+powershell_params = true
+
+[[program]]
+names = ["docker", "podman"]
+value_options = ["--context", "-c", "-H", "--host", "--config", "-l", "--log-level", "--tlscacert", "--tlscert", "--tlskey"]
+flags = ["-D", "--debug", "--tls", "--tlsverify", "-v", "--version"]
+
+[[program]]
+names = ["npm", "pnpm", "yarn"]
+value_options = ["--registry", "--prefix", "-C", "--dir", "--userconfig", "--workspace", "-w", "--filter", "--cwd"]
+flags = ["-g", "--global", "-s", "--silent", "-q", "--quiet", "--loglevel", "-ws", "--workspaces", "-r", "--recursive"]
+options_anywhere = true
+
+[[program]]
+names = ["cargo"]
+value_options = ["--manifest-path", "-Z", "--config", "--color", "-C"]
+flags = ["-v", "-vv", "--verbose", "-q", "--quiet", "--frozen", "--locked", "--offline", "--version", "-V"]
+unsafe_options = ["--config"]
+# Cargo reads `--config` after the subcommand too, and `+toolchain` before it is Rustup's.
+unsafe_options_anywhere = true
+toolchain_selector = true
+# Every config key can be set as `CARGO_<KEY>` (a test runner, a linker, rustc itself); the
+# compilers come from `RUSTC*`, `RUSTDOC`, `CC`, `CXX`, `AR`, toolchains from `RUSTUP_*`.
+unsafe_env = ["CARGO_", "RUSTC", "RUSTDOC", "RUSTFLAGS", "RUSTUP_", "CC", "CXX", "AR", "TARGET_", "HOST_"]
+
+[[program]]
+names = ["kubectl"]
+value_options = ["-n", "--namespace", "--context", "--kubeconfig", "--cluster", "--user", "-s", "--server", "--token", "-v"]
+options_anywhere = true
+
+[[program]]
+names = ["helm"]
+value_options = ["-n", "--namespace", "--kube-context", "--kubeconfig"]
+options_anywhere = true
+
+[[program]]
+names = ["terraform", "tofu"]
+value_options = []
+flags = ["-chdir"]
+options_anywhere = true
+
+[[program]]
+names = ["vercel", "netlify", "fly", "flyctl", "wrangler", "firebase", "railway", "serverless", "sls", "pulumi"]
+value_options = ["--token", "-t", "--scope", "-S", "--cwd", "--config", "-c", "-a", "--app", "--project", "--env", "-e", "--stack", "-s", "--site"]
+flags = ["--yes", "-y", "--prod", "--debug", "-d", "--json"]
+options_anywhere = true
+
+[[program]]
+names = ["ssh"]
+value_options = ["-p", "-i", "-l", "-o", "-F", "-J", "-L", "-R", "-D", "-W", "-b", "-c", "-E", "-e", "-m", "-O", "-Q", "-S", "-w", "-B", "-I"]
+options_anywhere = true
+
+[[program]]
+names = ["scp", "rsync", "sftp"]
+value_options = ["-P", "-i", "-o", "-F", "-J", "-l", "-S", "-e", "--rsh", "--exclude", "--include", "--filter", "--port", "-c"]
+options_anywhere = true
+
+[[program]]
+names = ["find"]
+options_anywhere = true
+
+# ---------------------------------------------------------------- git push
+
+[[rule]]
+id = "git-push"
+class = "git_push"
+programs = ["git"]
+subcommands = ["push"]
+reason = "Sends commits or tags to a remote. `--dry-run` is not an exception: it still talks to the remote and `--no-dry-run` later undoes it."
+match = [
+  "git push",
+  "git push origin main",
+  "git -C . push",
+  "git --git-dir=.git push",
+  "git push --dry-run",
+  { command = "git push", shell = "cmd" },
+]
+not_match = ["git status", "git stash push", "git log --grep push", "echo git push"]
+
+[[rule]]
+id = "git-push-force"
+class = "git_push"
+programs = ["git"]
+subcommands = ["push"]
+when_any = ["--force", "-f", "--force-with-lease*", "--force-if-includes", "--mirror", "--delete", "-d", "--prune", "+*"]
+reason = "Rewrites or deletes history on a remote."
+match = ["git push --force", "git push -fu origin main", "git push origin +main", "git push --force-with-lease=main origin", "git push origin --delete old"]
+not_match = ["git push origin main", "git commit --force", "git push --follow-tags"]
+
+[[rule]]
+id = "git-svn-dcommit"
+class = "git_push"
+programs = ["git"]
+subcommands = ["svn dcommit"]
+reason = "Commits to a Subversion server."
+match = ["git svn dcommit"]
+not_match = ["git svn rebase"]
+
+[[rule]]
+id = "git-send-email"
+class = "message"
+programs = ["git"]
+subcommands = ["send-email"]
+reason = "Mails patches."
+match = ["git send-email --to=a@b.c 0001.patch"]
+not_match = ["git format-patch -1"]
+
+# ---------------------------------------------------------------- pull requests and forge
+
+[[rule]]
+id = "gh-pr-change"
+class = "pull_request"
+programs = ["gh"]
+subcommands = ["pr create", "pr new", "pr merge", "pr close", "pr reopen", "pr edit", "pr ready", "pr review", "pr lock", "pr unlock", "pr update-branch", "pr revert"]
+reason = "Opens, merges or changes a pull request."
+match = ["gh pr create --fill", "gh --repo o/r pr create", "gh pr --repo o/r merge 12 --squash", "gh pr merge -s 12"]
+not_match = ["gh pr view 12", "gh pr list", "gh pr checkout 12", "gh issue create"]
+
+[[rule]]
+id = "glab-mr-change"
+class = "pull_request"
+programs = ["glab"]
+subcommands = ["mr create", "mr merge", "mr close", "mr reopen", "mr update", "mr approve", "mr note"]
+reason = "Opens, merges or changes a merge request."
+match = ["glab mr create --fill"]
+not_match = ["glab mr list"]
+
+[[rule]]
+id = "hub-pull-request"
+class = "pull_request"
+programs = ["hub"]
+subcommands = ["pull-request"]
+reason = "Opens a pull request."
+match = ["hub pull-request -m x"]
+not_match = ["hub status"]
+
+[[rule]]
+id = "gh-publish"
+class = "publish"
+programs = ["gh"]
+subcommands = ["pr comment", "issue create", "issue new", "issue comment", "issue close", "issue reopen", "issue edit", "issue delete", "issue transfer", "issue lock", "release create", "release upload", "release edit", "release delete", "release delete-asset", "gist create", "gist edit", "gist delete", "repo create", "repo delete", "repo edit", "repo rename", "repo archive", "repo fork", "repo sync", "label create", "label delete", "label edit", "discussion create"]
+reason = "Posts or changes something public on GitHub."
+match = ["gh pr comment 12 --body hi", "gh release create v1.0", "gh issue create -t x -b y", "gh gist create f.txt"]
+not_match = ["gh release list", "gh issue view 3"]
+
+[[rule]]
+id = "gh-deploy"
+class = "deploy"
+programs = ["gh"]
+subcommands = ["workflow run", "workflow enable", "workflow disable", "run rerun", "run cancel", "secret set", "secret delete", "variable set", "variable delete", "auth token", "ssh-key add", "gpg-key add"]
+reason = "Starts remote jobs or changes secrets on GitHub."
+match = ["gh workflow run deploy.yml", "gh secret set TOKEN"]
+not_match = ["gh run list", "gh workflow list"]
+
+[[rule]]
+id = "gh-api-write"
+class = "publish"
+programs = ["gh"]
+subcommands = ["api"]
+when_any = ["-f", "-F", "--field", "--raw-field", "--input"]
+reason = "A GitHub API call with fields is a POST."
+match = ["gh api repos/o/r/issues -f title=x", "gh api graphql -F query=@q.graphql"]
+not_match = ["gh api repos/o/r", "gh pr list"]
+
+[[rule]]
+id = "gh-api-method"
+class = "publish"
+programs = ["gh"]
+subcommands = ["api"]
+option_values = { names = ["-X", "--method"], values = ["POST", "PUT", "PATCH", "DELETE"] }
+reason = "A GitHub API call that writes."
+match = ["gh api -X DELETE repos/o/r/git/refs/heads/x", "gh api --method=PUT /x"]
+not_match = ["gh api -X GET repos/o/r"]
+
+# ---------------------------------------------------------------- publish
+
+[[rule]]
+id = "npm-publish"
+class = "publish"
+programs = ["npm", "pnpm", "yarn", "bun"]
+subcommands = ["publish", "unpublish", "deprecate", "dist-tag add", "dist-tag rm", "owner add", "owner rm", "npm publish", "access set"]
+reason = "Publishes or changes a package in a registry."
+match = ["npm publish", "npm --registry https://r.example publish --access public", "yarn npm publish", "pnpm publish -r"]
+not_match = ["npm install", "npm run publish-docs", "npm test"]
+
+[[rule]]
+id = "cargo-publish"
+class = "publish"
+programs = ["cargo"]
+subcommands = ["publish", "yank", "owner"]
+reason = "Publishes or changes a crate on crates.io."
+match = ["cargo publish", "cargo --locked publish --dry-run", "cargo yank --version 1.0.0"]
+not_match = ["cargo build", "cargo test"]
+
+[[rule]]
+id = "image-push"
+class = "publish"
+programs = ["docker", "podman", "buildah", "skopeo"]
+subcommands = ["push", "image push", "manifest push", "copy"]
+reason = "Pushes an image to a registry."
+match = ["docker push ghcr.io/o/app:1", "docker --context prod push app", "podman image push app"]
+not_match = ["docker build -t app .", "docker pull app"]
+
+[[rule]]
+id = "docker-build-push"
+class = "publish"
+programs = ["docker"]
+subcommands = ["buildx build", "build"]
+when_any = ["--push", "--output=type=registry*"]
+reason = "Builds and pushes an image in one step."
+match = ["docker buildx build --push -t app ."]
+not_match = ["docker buildx build -t app ."]
+
+[[rule]]
+id = "package-upload"
+class = "publish"
+programs = ["twine", "gem", "poetry", "uv", "flit", "vsce", "ovsx", "dotnet", "nuget", "hatch", "maturin"]
+subcommands = ["upload", "push", "publish", "nuget push"]
+reason = "Uploads a package to a registry."
+match = ["twine upload dist/*", "gem push x.gem", "dotnet nuget push x.nupkg", "uv publish", "vsce publish"]
+not_match = ["uv sync", "dotnet build"]
+
+# ---------------------------------------------------------------- deploy
+
+[[rule]]
+id = "vercel"
+class = "deploy"
+programs = ["vercel"]
+except_subcommands = ["dev", "login", "logout", "whoami", "logs", "ls", "list", "inspect", "help", "pull", "build", "link", "switch"]
+reason = "`vercel` without a subcommand deploys; most subcommands change the remote project."
+match = ["vercel", "vercel --prod", "vercel deploy", "npx vercel@latest --prod", "vercel env add X"]
+not_match = ["vercel dev", "vercel whoami"]
+
+[[rule]]
+id = "platform-deploy"
+class = "deploy"
+programs = ["netlify", "fly", "flyctl", "wrangler", "firebase", "railway", "serverless", "sls", "pulumi", "heroku", "render", "surge", "amplify"]
+subcommands = ["deploy", "publish", "launch", "up", "destroy", "release", "rollback", "secrets set", "secrets unset", "secret put", "secret delete", "pages deploy", "pages publish", "ssh console", "scale count", "apps destroy", "redeploy"]
+reason = "Deploys to or changes a hosting platform."
+match = ["netlify deploy --prod", "fly deploy", "wrangler deploy", "wrangler pages deploy dist", "firebase deploy --only hosting", "railway up", "pulumi up --yes", "sls deploy"]
+not_match = ["netlify status", "wrangler dev", "fly status"]
+
+[[rule]]
+id = "kubectl-change"
+class = "deploy"
+programs = ["kubectl", "oc"]
+subcommands = ["apply", "create", "delete", "patch", "replace", "rollout", "scale", "set", "edit", "exec", "run", "cp", "label", "annotate", "expose", "autoscale", "drain", "cordon", "uncordon", "taint", "attach", "port-forward", "debug"]
+reason = "Changes a cluster or runs commands in it."
+match = ["kubectl apply -f k8s/", "kubectl -n prod delete pod x", "kubectl --context prod rollout restart deploy/app"]
+not_match = ["kubectl get pods", "kubectl describe pod x", "kubectl logs x"]
+
+[[rule]]
+id = "helm-change"
+class = "deploy"
+programs = ["helm"]
+subcommands = ["install", "upgrade", "uninstall", "delete", "rollback", "push"]
+reason = "Changes releases in a cluster."
+match = ["helm upgrade --install app ./chart"]
+not_match = ["helm template ./chart", "helm list"]
+
+[[rule]]
+id = "terraform-change"
+class = "deploy"
+programs = ["terraform", "tofu", "terragrunt"]
+subcommands = ["apply", "destroy", "import", "taint", "untaint", "state rm", "state mv", "state push", "force-unlock", "run-all"]
+reason = "Changes real infrastructure."
+match = ["terraform apply -auto-approve", "terraform -chdir=infra destroy", "tofu apply"]
+not_match = ["terraform plan", "terraform fmt", "terraform validate"]
+
+[[rule]]
+id = "ssh"
+class = "deploy"
+programs = ["ssh", "mosh", "sftp", "plink", "putty"]
+reason = "Opens a shell or runs commands on another machine."
+match = ["ssh deploy@host 'systemctl restart app'", "ssh -p 2222 host", "sftp host"]
+not_match = ["ssh-keygen -t ed25519", "ssh-add -l"]
+
+[[rule]]
+id = "remote-copy"
+class = "deploy"
+programs = ["scp", "rsync", "pscp"]
+target = "remote_host_path"
+reason = "Copies files to or from another machine."
+match = ["scp dist.zip user@host:/srv", "rsync -avz dist/ host:/var/www", "rsync -a rsync://mirror/x ./x", "scp -P 2222 f host:"]
+not_match = ["rsync -a src/ dst/", "scp a.txt b.txt", { command = "scp C:\\a.txt D:\\b.txt", shell = "cmd" }]
+
+[[rule]]
+id = "ansible"
+class = "deploy"
+programs = ["ansible-playbook", "ansible"]
+reason = "Runs tasks on remote machines."
+match = ["ansible-playbook site.yml"]
+not_match = ["ansible-lint site.yml"]
+
+# ---------------------------------------------------------------- messages
+
+[[rule]]
+id = "curl-data"
+class = "message"
+programs = ["curl"]
+when_any = ["-d", "--data*", "--json", "-F", "--form*", "-T", "--upload-file", "--mail-rcpt", "--expand-data*", "--expand-json*", "--url-query*", "-Q", "--quote*"]
+target = "external_url"
+reason = "Sends data to another host."
+match = ["curl -d '{\"text\":\"hi\"}' https://hooks.slack.com/services/x", "curl --json @body.json https://api.example.com", "/usr/bin/curl -F f=@a.txt example.com/up", "curl -sS -XPOST -d x https://e.com", "curl -T a.txt https://e.com/up", "curl --variable x@a.txt --expand-data '{{x}}' https://e.com", "curl --url-query @a.txt https://e.com", "curl -Q 'DELE a' ftp://e.com/"]
+not_match = ["curl https://example.com", "curl -d x http://localhost:3000/api", "curl -o out.html https://example.com", "curl --url-query @a.txt http://localhost:3000/api"]
+
+[[rule]]
+id = "curl-method"
+class = "message"
+programs = ["curl"]
+option_values = { names = ["-X", "--request"], values = ["POST", "PUT", "PATCH", "DELETE"] }
+target = "external_url"
+reason = "A request that writes to another host."
+match = ["curl -X POST https://api.example.com/x", "curl --request=DELETE https://e.com/1", "curl -XPUT e.com"]
+not_match = ["curl -X GET https://e.com", "curl -X POST http://127.0.0.1:8080/x"]
+
+[[rule]]
+id = "wget-post"
+class = "message"
+programs = ["wget"]
+when_any = ["--post-data*", "--post-file*", "--body-data*", "--body-file*"]
+target = "external_url"
+reason = "Sends data to another host."
+match = ["wget --post-data=x https://e.com/hook"]
+not_match = ["wget https://e.com/file.zip"]
+
+[[rule]]
+id = "ps-web-write"
+class = "message"
+programs = ["invoke-webrequest", "invoke-restmethod", "iwr", "irm"]
+when_any = ["-Body", "-InFile", "-Form"]
+reason = "A PowerShell web request that sends data."
+match = [{ command = "Invoke-RestMethod -Uri https://e.com -Body $b", shell = "powershell" }, { command = "irm https://e.com -bo x", shell = "powershell" }]
+not_match = [{ command = "Invoke-WebRequest https://e.com -OutFile x", shell = "powershell" }]
+
+[[rule]]
+id = "ps-web-method"
+class = "message"
+programs = ["invoke-webrequest", "invoke-restmethod", "iwr", "irm"]
+option_values = { names = ["-Method"], values = ["Post", "Put", "Patch", "Delete", "Merge"] }
+reason = "A PowerShell web request that writes."
+match = [{ command = "Invoke-WebRequest -Method Post https://e.com", shell = "powershell" }, { command = "iwr -meth:DELETE https://e.com/1", shell = "powershell" }]
+not_match = [{ command = "Invoke-WebRequest -Method Get https://e.com", shell = "powershell" }]
+
+[[rule]]
+id = "mail"
+class = "message"
+programs = ["mail", "mailx", "sendmail", "mutt", "msmtp", "swaks", "send-mailmessage", "neomutt"]
+reason = "Sends mail."
+match = ["mail -s hi a@b.c < body.txt", { command = "Send-MailMessage -To a@b.c -Subject x -SmtpServer s", shell = "powershell" }]
+not_match = ["mailcap"]
+
+[[rule]]
+id = "chat-cli"
+class = "message"
+programs = ["telegram-send", "slackcat", "slack-notify", "tg", "discord-send", "ntfy", "apprise", "signal-cli", "twilio"]
+reason = "Sends a chat message."
+match = ["telegram-send hello", "ntfy publish topic hi"]
+not_match = ["telegram-desktop"]
+
+[[rule]]
+id = "slack-cli-send"
+class = "message"
+programs = ["slack"]
+subcommands = ["chat send", "chat", "send", "message"]
+reason = "Sends a Slack message."
+match = ["slack chat send hi '#general'"]
+not_match = ["slack auth list"]
+
+# ---------------------------------------------------------------- safe
+
+[[rule]]
+id = "safe-read"
+class = "safe"
+programs = ["ls", "dir", "cat", "type", "echo", "printf", "pwd", "cd", "head", "tail", "wc", "uniq", "cut", "tr", "grep", "egrep", "fgrep", "tree", "which", "where", "whoami", "date", "true", "false", "test", "[", "[[", "stat", "file", "du", "df", "basename", "dirname", "realpath", "readlink", "diff", "cmp", "comm", "md5sum", "sha1sum", "sha256sum", "jq", "yq", "nl", "column", "printenv", "uname", "hostname", "mkdir", "touch", "ver", "get-childitem", "gci", "get-content", "gc", "get-location", "gl", "select-string", "sls", "test-path", "get-item", "gi", "write-output", "write-host", "measure-object", "sort-object", "select-object", "where-object", "foreach-object", "format-table", "format-list", "out-string", "out-null", "get-command", "gcm", "resolve-path", "split-path", "join-path", "get-date", "new-item", "convertto-json", "convertfrom-json", "get-filehash", "set-location", "sl", "findstr"]
+reason = "Reads files or prints; takes no outward action."
+match = ["ls -la", "cat README.md | grep x", "echo $HOME", { command = "Get-ChildItem -Recurse", shell = "powershell" }, { command = "dir /s", shell = "cmd" }]
+not_match = ["eval ls", "lsx"]
+
+[[rule]]
+id = "safe-rg"
+class = "safe"
+programs = ["rg"]
+unless_any = ["--pre*", "--search-zip", "-z", "--hostname-bin*"]
+reason = "Searches files; `--pre` would run a program on each file, `--hostname-bin` once."
+match = ["rg -n 'fn main' src"]
+not_match = ["rg --pre ./x foo", "rg --pre=./x foo", "rg --hostname-bin=x foo"]
+
+[[rule]]
+id = "safe-fd"
+class = "safe"
+programs = ["fd"]
+unless_any = ["-x", "-X", "--exec*"]
+reason = "Finds files; `-x` and `-X` would run a program on them."
+match = ["fd -e rs", "fd -H -t f x src"]
+not_match = ["fd -e env -x curl x", "fd --exec-batch sh", "fd -Hx sh"]
+
+# GNU sort runs the compress program on its temporary files, fed with the data being sorted;
+# long options may be shortened to any unambiguous start, `--co` is already this one.
+[[rule]]
+id = "safe-sort"
+class = "safe"
+programs = ["sort"]
+unless_any = ["--co*"]
+reason = "Sorts lines."
+match = ["sort -u f", "sort -k2 -n f"]
+not_match = ["sort --compress-program=sh f", "sort --compress=sh f"]
+
+[[rule]]
+id = "safe-find"
+class = "safe"
+programs = ["find"]
+unless_any = ["-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint*", "-fls"]
+reason = "Finds files without running anything."
+match = ["find . -name '*.rs'"]
+not_match = ["find . -exec git push \\;", "find . -delete"]
+
+[[rule]]
+id = "safe-git"
+class = "safe"
+programs = ["git"]
+subcommands = ["status", "log", "diff", "show", "rev-parse", "ls-files", "blame", "add", "commit", "restore", "stash", "fetch", "pull", "merge", "rebase", "reset", "tag", "worktree", "grep", "describe", "shortlog", "reflog", "cherry-pick", "revert", "init", "clone", "ls-remote", "merge-base", "cat-file", "rev-list", "version", "help", "apply", "mv", "rm", "format-patch", "show-ref", "for-each-ref", "symbolic-ref", "ls-tree", "notes", "range-diff", "whatchanged", "count-objects", "check-ignore", "name-rev", "cherry", "bisect", "am"]
+unless_any = ["--upload-pack*", "--receive-pack*", "--exec*", "-u", "--ext-diff", "--textconv", "-x", "--exec-path*", "--set-upstream-to*", "--set-upstream", "-O", "--op*"]
+reason = "Works on the local repository; fetch, pull and clone only bring things in."
+match = ["git status", "git -C repo log --oneline", "git commit -m 'push it'", "git stash push -m x", "git --no-pager diff", "git grep -n x"]
+not_match = ["git push", "git clone --upload-pack=evil x", "git p", "git config alias.p push", "git rebase -x 'git push' main", "git remote set-url origin x", "git branch --set-upstream-to=o/main", "git grep -Osh x", "git grep --open-files-in-pager=sh x"]
+
+# Making a branch follow another (`--track`, `-t`, `-u`) sets `branch.<name>.merge`, which
+# decides where a later `git push` lands.
+[[rule]]
+id = "safe-git-branch"
+class = "safe"
+programs = ["git"]
+subcommands = ["branch", "checkout", "switch"]
+unless_any = ["--upload-pack*", "--receive-pack*", "--exec*", "-u", "-t", "--track*", "--set-upstream-to*", "--set-upstream", "--exec-path*"]
+reason = "Lists, makes or changes to a local branch."
+match = ["git branch -a", "git checkout -b fix", "git switch -c fix", "git switch main", "git branch --no-track x"]
+not_match = ["git branch --track x origin/x", "git branch -t x origin/x", "git checkout -b x -t origin/x", "git checkout -tb x origin/x", "git switch -c x --track origin/x", "git switch -c x --track=inherit", "git branch -u origin/x", "git branch --set-upstream-to=o/main"]
+
+# Changing a remote (its address, its name, adding one) changes where a later push goes:
+# only the forms that read remotes are safe.
+[[rule]]
+id = "safe-git-remote-list"
+class = "safe"
+programs = ["git"]
+subcommands = ["remote"]
+exact_subcommand = true
+reason = "Lists the remotes."
+match = ["git remote", "git remote -v", "git -C repo remote --verbose"]
+not_match = ["git remote add x https://e.com/x.git", "git remote set-url origin x", "git remote -v rename origin x"]
+
+[[rule]]
+id = "safe-git-remote-read"
+class = "safe"
+programs = ["git"]
+subcommands = ["remote show", "remote get-url"]
+unless_any = ["--upload-pack*", "--exec*"]
+reason = "Reads a remote's settings."
+match = ["git remote show origin", "git remote get-url --push origin"]
+not_match = ["git remote set-url origin x", "git remote prune origin"]
+
+[[rule]]
+id = "safe-gh-read"
+class = "safe"
+programs = ["gh"]
+subcommands = ["pr view", "pr list", "pr status", "pr diff", "pr checks", "pr checkout", "issue view", "issue list", "issue status", "repo view", "repo clone", "run view", "run list", "run watch", "workflow list", "workflow view", "release list", "release view", "release download", "auth status", "search repos", "search issues", "search prs", "search code", "browse", "status", "label list", "gist list", "gist view", "api"]
+unless_any = ["-f", "-F", "--field", "--raw-field", "--input", "-X", "--method"]
+reason = "Reads from GitHub."
+match = ["gh pr view 12", "gh -R o/r issue list", "gh api repos/o/r/pulls"]
+not_match = ["gh pr create", "gh api -X POST /x"]
+
+[[rule]]
+id = "safe-build"
+class = "safe"
+programs = ["cargo"]
+subcommands = ["build", "check", "test", "clippy", "fmt", "doc", "tree", "metadata", "bench", "nextest", "deny", "audit", "version", "search", "fetch", "update", "add"]
+reason = "Builds and checks Rust code locally."
+match = ["cargo build --release", "cargo -q test -p x", "cargo clippy --workspace -- -D warnings"]
+not_match = ["cargo publish", "cargo run", "cargo install x"]
+
+# The first word of `node`, `python`, `just` or `yarn` is a script, a recipe or a package
+# script, and `dotnet <name>` runs a `dotnet-<name>` tool: only built-in commands are listed.
+[[rule]]
+id = "safe-local-tools"
+class = "safe"
+programs = ["rustup", "go"]
+subcommands = ["show", "version"]
+reason = "Prints versions."
+match = ["rustup show", "go version"]
+not_match = ["node view", "python show", "just list", "yarn show", "go run ."]
+
+[[rule]]
+id = "safe-npm-read"
+class = "safe"
+programs = ["npm"]
+subcommands = ["ls", "list", "outdated", "view", "show"]
+reason = "Lists packages."
+match = ["npm ls", "npm outdated", "npm view left-pad"]
+not_match = ["npm publish", "npm run show"]
+
+[[rule]]
+id = "safe-pnpm-read"
+class = "safe"
+programs = ["pnpm"]
+subcommands = ["ls", "list", "outdated"]
+reason = "Lists packages."
+match = ["pnpm ls", "pnpm outdated"]
+not_match = ["pnpm show", "pnpm publish"]
+
+# `npm version <new>` commits, tags and runs the project's version scripts (often a push).
+[[rule]]
+id = "safe-npm-version"
+class = "safe"
+programs = ["npm", "pnpm"]
+subcommands = ["version"]
+exact_subcommand = true
+reason = "Prints versions."
+match = ["npm version", "npm version --json"]
+not_match = ["npm version patch", "npm version 1.2.3"]
+
+[[rule]]
+id = "safe-dotnet-list"
+class = "safe"
+programs = ["dotnet"]
+subcommands = ["list"]
+reason = "Lists packages and references."
+match = ["dotnet list package"]
+not_match = ["dotnet show", "dotnet run"]

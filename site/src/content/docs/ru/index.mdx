@@ -1,0 +1,18 @@
+---
+title: Navak
+description: Лёгкий настольный клиент для работы с агентами.
+template: splash
+hero:
+  tagline: Лёгкое нативное окно для работы с агентами. Когда понадобится память, закройте его. В Windows движок сохранит сессии доступными.
+  actions:
+    - text: Скачать
+      link: ./download/
+      icon: right-arrow
+    - text: Читать руководство
+      link: ./guide/
+      variant: secondary
+---
+
+import MainWindow from '../../../components/MainWindow.astro';
+
+<MainWindow zoomLabel="Открыть снимок в полном размере" alt="Окно Navak. Слева список сессий, в центре ответ Claude Code, справа изменённые файлы и три исходящих действия, ожидающих подтверждения." />

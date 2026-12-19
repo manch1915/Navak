@@ -1,0 +1,237 @@
+name: Release
+
+# Builds a release from a tag `v*` (or by hand with the version), packs it with
+# Velopack, runs the installer smoke test on the result and creates a DRAFT
+# GitHub Release with Setup.exe, the package, SHA256SUMS and the notes from
+# docs/releases/<version>.md. Nothing is published until a person publishes
+# the draft. Updates are signed with keys this build does not have yet, so the
+# window keeps them off; see docs/RELEASING.md.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, X.Y.Z; must equal the version in Cargo.toml'
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # The same Velopack CLI as in installer.yml.
+  VPK_VERSION: 1.2.161
+
+jobs:
+  unix-desktop:
+    uses: ./.github/workflows/unix-desktop.yml
+    with:
+      version: ${{ inputs.version || github.ref_name }}
+
+  build:
+    name: build, pack, smoke test
+    runs-on: windows-2022
+    timeout-minutes: 240
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.9.3
+      - run: cargo fetch --locked
+
+      - name: Toolchain
+        run: |
+          rustup show
+          cargo --version
+          dotnet --list-sdks
+
+      # The version comes from the tag or the input, never from the code alone,
+      # and both must agree with Cargo.toml. Inputs reach the script through the
+      # environment, not by substitution into it.
+      - name: Version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'push') {
+            $wanted = $env:GITHUB_REF_NAME -replace '^v', ''
+          } else {
+            $wanted = "$env:INPUT_VERSION".Trim() -replace '^v', ''
+          }
+          if ($wanted -notmatch '^\d+\.\d+\.\d+$') { throw "release: version must be X.Y.Z, got '$wanted'" }
+          $meta = cargo metadata --format-version 1 --no-deps --locked | ConvertFrom-Json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $cargo = ($meta.packages | Where-Object name -eq 'navak-cli').version
+          if ($cargo -ne $wanted) { throw "release: asked for $wanted, Cargo.toml says $cargo" }
+          if (-not (Test-Path "docs/releases/$wanted.md")) { throw "release: docs/releases/$wanted.md is missing" }
+          "release: Navak $wanted from $env:GITHUB_SHA"
+          "version=$wanted" >> $env:GITHUB_OUTPUT
+
+      # No build cache: a release is built from the commit alone.
+      - name: Build
+        run: pwsh -NoProfile -File scripts/dist.ps1 -Jobs 4
+
+      - name: Check the build
+        run: |
+          $v = '${{ steps.version.outputs.version }}'
+          $dist = "dist/navak-$v"
+          if (Test-Path "$dist/TEST-BUILD.txt") { throw "release: $dist is a test build" }
+          if (git status --short Cargo.toml Cargo.lock) { throw 'release: the build changed Cargo.toml or Cargo.lock' }
+          Get-ChildItem $dist | Format-Table Name, Length -AutoSize | Out-String -Width 200
+
+      - name: Install vpk
+        run: |
+          dotnet tool install -g vpk --version $env:VPK_VERSION
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "$env:USERPROFILE\.dotnet\tools" >> $env:GITHUB_PATH
+
+      - name: Pack
+        run: |
+          $v = '${{ steps.version.outputs.version }}'
+          pwsh -NoProfile -File scripts/pack.ps1 -DistDir "dist/navak-$v" -Version $v -OutputDir releases
+          exit $LASTEXITCODE
+
+      # The draft is created only when this passes.
+      - name: Smoke test (install, engine start and stop, uninstall)
+        run: |
+          $v = '${{ steps.version.outputs.version }}'
+          $setup = @(Get-ChildItem releases -Filter '*-Setup.exe')
+          if ($setup.Count -ne 1) { throw "release: expected one Setup.exe in releases, found $($setup.Count)" }
+          pwsh -NoProfile -File scripts/installer-smoke.ps1 -InstallOnly -SetupV1 $setup[0].FullName `
+            -V1 $v -WorkDir "$env:RUNNER_TEMP\smoke" -ReleasesDir releases
+          exit $LASTEXITCODE
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Compare history search on the release binaries
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'ripgrep.zip'
+          $url = 'https://github.com/BurntSushi/ripgrep/releases/download/16.0.0/ripgrep-16.0.0-x86_64-pc-windows-msvc.zip'
+          curl.exe --fail --silent --show-error --location --retry 3 --output $archive $url
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((Get-FileHash $archive).Hash -ne 'f418ae83e63046a94a7b5f3a44bf3a169f66e689164856ecee02547131c73931') { throw 'ripgrep archive checksum differs.' }
+          $folder = Join-Path $env:RUNNER_TEMP 'navak-ripgrep'
+          Expand-Archive -LiteralPath $archive -DestinationPath $folder
+          $rg = @(Get-ChildItem $folder -Recurse -File -Filter rg.exe)
+          if ($rg.Count -ne 1) { throw 'Expected one ripgrep executable.' }
+          node scripts/compare-history-search.mjs "dist/navak-$env:VERSION/navak.exe" $rg[0].FullName > releases/history-search-windows.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-Content -Raw releases/history-search-windows.json | ConvertFrom-Json | Out-Null
+
+      - name: Checksums
+        run: |
+          tar.exe -a -cf releases/Navak-profile-migration.zip LICENSE NOTICE scripts/migrate-skiff-profile.py scripts/windows_profile_credentials.py docs/user/migrate-from-skiff.md docs/user/en/migrate-from-skiff.md
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $files = Get-ChildItem releases -File | Where-Object Name -ne 'SHA256SUMS' | Sort-Object Name
+          $sums = $files | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant(), $_.Name
+          }
+          [System.IO.File]::WriteAllText((Join-Path (Resolve-Path releases) 'SHA256SUMS'), (($sums -join "`n") + "`n"),
+            [System.Text.UTF8Encoding]::new($false))
+          Get-Content releases/SHA256SUMS
+          Copy-Item 'docs/releases/${{ steps.version.outputs.version }}.md' release-notes.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ steps.version.outputs.version }}
+          path: |
+            releases/
+            release-notes.md
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-smoke-logs
+          path: |
+            ${{ runner.temp }}/smoke/*.log
+            ${{ runner.temp }}/smoke/*.out
+            ${{ runner.temp }}/smoke/*.err
+            ${{ runner.temp }}/smoke/*.json
+            ${{ runner.temp }}/smoke/*.manifest
+            ${{ runner.temp }}/smoke/home/logs/**
+          if-no-files-found: warn
+          retention-days: 14
+
+  desktop-benchmarks:
+    needs: build
+    uses: ./.github/workflows/desktop-benchmarks.yml
+    with:
+      build_version: ${{ needs.build.outputs.version }}
+  publish:
+    name: draft release
+    needs: [build, unix-desktop]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      # Create the draft release; read the build job's artifact.
+      contents: write
+      actions: read
+    steps:
+      - name: Download the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "release-$VERSION" --dir out
+          ls -l out out/releases
+          (cd out/releases && sha256sum --check SHA256SUMS)
+
+      - name: Include the tested native desktop packages in the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          for platform in linux-amd64 macos-arm64-adhoc; do
+            case "$platform" in
+              linux-amd64) package="navak-desktop_${VERSION}_amd64.deb" ;;
+              macos-arm64-adhoc) package="Navak-Desktop-${VERSION}-macos-arm64-adhoc.dmg" ;;
+            esac
+            dir="native/$platform"
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "desktop-$platform-$VERSION" --dir "$dir"
+            (cd "$dir" && sha256sum "$package" | cmp - "$package.sha256")
+            test ! -e "out/releases/$package"
+            cp "$dir/$package" out/releases/
+            cat "$dir/$package.sha256" >> out/releases/SHA256SUMS
+          done
+          (cd out/releases && sha256sum --check SHA256SUMS)
+
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "release: $tag already exists; delete the draft or raise the version" >&2
+            exit 1
+          fi
+          gh release create "$tag" out/releases/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft \
+            --target "$GITHUB_SHA" \
+            --title "Navak $VERSION" \
+            --notes-file out/release-notes.md
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY"

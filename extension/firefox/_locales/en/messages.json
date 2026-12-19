@@ -1,0 +1,20 @@
+{
+  "extName": {
+    "message": "Navak for Firefox"
+  },
+  "extDescription": {
+    "message": "Connects Firefox to the local Navak engine for protective Stop."
+  },
+  "stop": {
+    "message": "Stop Navak actions in Firefox"
+  },
+  "pending": {
+    "message": "Navak is connecting. Stop actions in Firefox"
+  },
+  "offline": {
+    "message": "Navak is offline. Stop actions in Firefox"
+  },
+  "stopped": {
+    "message": "Navak actions in Firefox are stopped"
+  }
+}

@@ -1,0 +1,4 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false},"clientInfo":{"name":"navak","title":"Navak","version":"0.1.0"}}}
+{"jsonrpc":"2.0","id":2,"method":"session/list","params":{"cwd":"<HOME>\\AppData\\Local\\Temp\\navak-acp-0t4othb0\\ws"}}
+{"jsonrpc":"2.0","id":3,"method":"session/load","params":{"sessionId":"ses_fixture_2975fad54566","cwd":"<HOME>\\AppData\\Local\\Temp\\navak-acp-0t4othb0\\ws","mcpServers":[]}}
+{"jsonrpc":"2.0","id":4,"method":"session/prompt","params":{"sessionId":"ses_fixture_2975fad54566","prompt":[{"type":"text","text":"Which word did I ask you to remember? Reply with the word only."}]}}

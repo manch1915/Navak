@@ -1,0 +1,4 @@
+{"method":"initialize","id":1,"params":{"clientInfo":{"name":"navak_fixture","version":"0.1.0"},"capabilities":{"experimentalApi":true}}}
+{"method":"initialized"}
+{"method":"thread/start","id":2,"params":{"cwd":"C:\\Users\\user\\AppData\\Local\\Temp\\navak-codex-mt190k7g\\ws","model":"gpt-6-luna","sandbox":"read-only","approvalPolicy":"on-request","approvalsReviewer":"user","ephemeral":true}}
+{"method":"mcpServerStatus/list","id":3,"params":{"threadId":"b0000000-0000-4000-8000-cfcaab451e48","detail":"toolsAndAuthOnly"}}

@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.cmd text eol=crlf
+# Preserve third-party font notices verbatim.
+crates/navak-app/assets/fonts/**/OFL.txt -whitespace

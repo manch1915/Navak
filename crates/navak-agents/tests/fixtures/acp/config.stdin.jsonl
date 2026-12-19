@@ -1,0 +1,5 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false},"clientInfo":{"name":"navak","title":"Navak","version":"0.1.0"}}}
+{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"<HOME>\\AppData\\Local\\Temp\\navak-acp-clsq6jpq\\ws","mcpServers":[]}}
+{"jsonrpc":"2.0","id":3,"method":"session/set_config_option","params":{"sessionId":"ses_fixture_2e7ebdbcbaf9","configId":"model","value":"opencode/deepseek-v4.1-flash-free"}}
+{"jsonrpc":"2.0","id":4,"method":"session/set_config_option","params":{"sessionId":"ses_fixture_2e7ebdbcbaf9","configId":"mode","value":"plan"}}
+{"jsonrpc":"2.0","id":5,"method":"session/set_config_option","params":{"sessionId":"ses_fixture_2e7ebdbcbaf9","configId":"model","value":"nosuch/model"}}

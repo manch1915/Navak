@@ -1,0 +1,59 @@
+[package]
+name = "navak-plugins"
+description = "Signed plugin packages, manifests, declarative panels and the sandbox runtime contract for Navak plugins"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "navak-plugin-host"
+path = "src/bin/navak-plugin-host.rs"
+required-features = ["wasmtime-runtime"]
+
+[dependencies]
+navak-store = { workspace = true, optional = true }
+minisign-verify = "0.3.0"
+semver = { version = "1.0.28", features = ["serde"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.10.9"
+tempfile = "3.27.0"
+thiserror = "2.0.21"
+toml = "1.2.3"
+url = "2.5.9"
+wasmtime = { version = "=51.0.1", default-features = false, features = ["std", "runtime", "cranelift", "component-model"], optional = true }
+log = { version = "0.4", optional = true }
+wat = { version = "=1.263.0", optional = true }
+wit-component = { version = "=0.263.0", optional = true }
+wit-parser = { version = "=0.263.0", optional = true }
+
+navak-redact = { path = "../navak-redact", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+navak-files = { path = "../navak-files", optional = true }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1.6", features = ["fs"], optional = true }
+
+[features]
+installed-storage = ["dep:navak-store"]
+# Compiling untrusted source components needs Rust >= 1.97.
+wasmtime-runtime = ["dep:wasmtime", "dep:log", "dep:navak-redact", "dep:navak-files", "dep:rustix"]
+# WAT fixtures for the real-runtime regression tests.
+wasmtime-fixtures = ["wasmtime-runtime", "dep:wat", "dep:wit-component", "dep:wit-parser"]
+# The scripted runtime (`fake` module) for tests of other crates. Off by default.
+testing = []
+
+[dev-dependencies]
+navak-core.workspace = true
+navak-update = { path = "../navak-update", features = ["testing"] }
+navak-win.workspace = true
+
+[build-dependencies]
+embed-resource = "3.0.12"

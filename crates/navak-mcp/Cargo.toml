@@ -1,0 +1,46 @@
+[package]
+name = "navak-mcp"
+description = "Shared MCP gateway: one copy of each MCP server for every session, started lazily"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = "0.22.1"
+bytes = "1"
+dirs = "6.0.0"
+getrandom = "0.3.4"
+http = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider"] }
+rmcp = { version = "3.12.0", default-features = false, features = ["client", "server", "transport-streamable-http-server", "transport-streamable-http-client-reqwest", "reqwest-tls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.10.9"
+navak-core.workspace = true
+navak-browser-tools = { version = "0.1.1", path = "../navak-browser-tools" }
+navak-outbox = { version = "0.1.1", path = "../navak-outbox" }
+navak-redact = { version = "0.1.1", path = "../navak-redact" }
+navak-win.workspace = true
+subtle = "2.6.1"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["rt", "sync", "time", "macros", "process", "net", "io-util", "fs"] }
+tokio-util = "0.7"
+toml = "1.2.3"
+tracing = "0.1.44"
+url = "2.5.9"
+uuid = { version = "1.29.3", features = ["v4"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio = { version = "1.54.1", features = ["rt", "rt-multi-thread", "macros", "io-std", "time", "test-util"] }
+tracing-subscriber = { version = "0.3.23", features = ["fmt"] }

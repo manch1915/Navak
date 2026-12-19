@@ -1,0 +1,115 @@
+name: Verify published installers
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, for example v0.1.1
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  unix-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    name: Verify downloaded desktop package on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Validate the tag
+        shell: bash
+        run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install isolated display tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y desktop-file-utils dbus-daemon xvfb xauth
+      - name: Verify the public download and open the installed desktop app
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            package="navak-desktop_${version}_amd64.deb"
+          else
+            package="Navak-Desktop-${version}-macos-arm64-adhoc.dmg"
+          fi
+          directory=$(mktemp -d "$RUNNER_TEMP/navak-download.XXXXXXXX")
+          api="https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG"
+          curl --fail --silent --show-error --retry 3 "$api" -o "$directory/release.json"
+          cd "$directory"
+          jq -e --arg tag "$TAG" '.tag_name == $tag and .draft == false' release.json >/dev/null
+          for file in SHA256SUMS "$package"; do
+            url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$file"
+            digest=$(jq -er --arg file "$file" --arg url "$url" '
+              [.assets[] | select(.name == $file and .browser_download_url == $url)] |
+              select(length == 1) | .[0].digest | select(test("^sha256:[0-9a-f]{64}$"))
+            ' release.json)
+            curl --fail --silent --show-error --location --retry 3 "$url" --output "$file"
+            calculated=$(shasum -a 256 "$file")
+            test "${calculated%% *}" = "${digest#sha256:}"
+          done
+          test "$(grep -Fxc "$calculated" SHA256SUMS)" = 1
+          echo "$calculated" >> "$GITHUB_STEP_SUMMARY"
+          python3 "$GITHUB_WORKSPACE/scripts/smoke-unix-desktop.py" "$directory/$package" "$version"
+
+  install:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      NAVAK_TEST_OFFSCREEN: '1'
+      NAVAK_TEST_TERMINAL_NO_PROFILE: '1'
+    steps:
+      - name: Validate the tag
+        shell: pwsh
+        run: |
+          if ($env:TAG -cnotmatch '^v\d+\.\d+\.\d+$') { throw 'Expected a version tag.' }
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - name: Download anonymously, verify and install
+        shell: pwsh
+        run: |
+          $release = Invoke-RestMethod "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/$env:TAG"
+          if ($release.draft -or $release.prerelease -or $release.tag_name -cne $env:TAG) { throw 'Expected a public release.' }
+          $version = $env:TAG.Substring(1)
+          $downloads = New-Item -Type Directory -Path (Join-Path $env:RUNNER_TEMP 'navak-download')
+          $names = @('SHA256SUMS', 'Navak.Desktop-win-Setup.exe', 'Navak-profile-migration.zip')
+          foreach ($name in $names) {
+            $asset = @($release.assets | Where-Object name -ceq $name)
+            if ($asset.Count -ne 1) { throw "Missing release asset: $name" }
+            $expected = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/$name"
+            if ($asset[0].browser_download_url -ne $expected) { throw "Unexpected download URL for $name" }
+            $out = Join-Path $downloads.FullName $name
+            curl.exe --fail --silent --show-error --location --retry 3 --output $out $expected
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $digest = (Get-FileHash -LiteralPath $out -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($asset[0].digest -cne "sha256:$digest") { throw "GitHub digest differs for $name" }
+            if ($name -ne 'SHA256SUMS') {
+              if (@($sums | Where-Object { $_ -ceq "$digest  $name" }).Count -ne 1) { throw "Checksum list differs for $name" }
+            } else {
+              $sums = Get-Content -LiteralPath $out
+            }
+            "$name  $digest" >> $env:GITHUB_STEP_SUMMARY
+          }
+          $setup = Join-Path $downloads 'Navak.Desktop-win-Setup.exe'
+          pwsh -NoProfile -File scripts/installer-smoke.ps1 -InstallOnly -SetupV1 $setup -V1 $version -WorkDir "$env:RUNNER_TEMP/navak-installed"
+          exit $LASTEXITCODE

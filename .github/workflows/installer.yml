@@ -1,0 +1,213 @@
+name: Installer
+
+# Pilot of the Velopack installer: two releases built from this commit,
+# a silent install, an update with the engine running, an uninstall and what
+# it leaves behind; and the performance budgets. Kept out of ci.yml so the
+# regular check stays fast. Nothing is signed or published.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feat/installer*']
+
+concurrency:
+  group: installer-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # The Velopack CLI the packages are made with; the same version as the
+  # installer and updater it embeds.
+  VPK_VERSION: 1.2.161
+
+jobs:
+  smoke:
+    name: install, update, uninstall
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          rustup show
+          cargo --version
+          dotnet --list-sdks
+          "free memory: {0:N1} GB" -f ((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB)
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: installer-smoke
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.9.3
+      - run: cargo fetch --locked
+
+      - name: Hook and PATH tests
+        run: |
+          cargo test --locked -p navak-win --lib user_env
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --locked -p navak-win --lib autostart
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --locked -p navak-win --test it autostart::
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --locked -p navak-app --lib install_hooks
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --locked -p navak-app --lib update::
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test --locked -p navak-app --test it install_hooks::
+
+      - name: Versions
+        id: versions
+        run: |
+          $meta = cargo metadata --format-version 1 --no-deps --locked | ConvertFrom-Json
+          $v1 = ($meta.packages | Where-Object name -eq 'navak-cli').version
+          $parts = $v1.Split('.')
+          $v2 = '{0}.{1}.{2}' -f $parts[0], $parts[1], ([int]$parts[2] + 1)
+          "version 1: $v1, version 2: $v2"
+          "v1=$v1" >> $env:GITHUB_OUTPUT
+          "v2=$v2" >> $env:GITHUB_OUTPUT
+
+      # A throwaway update key for this run only. Both builds trust it
+      # (`dist.ps1 -UpdateTestKey`, feature `update-test-key`), so the window
+      # of version 1 accepts version 2 from the local server. Never a release key.
+      - name: Test update key
+        run: |
+          cargo build --locked -p navak-update --features testing --example update_test_sign
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $tool = Resolve-Path target/debug/examples/update_test_sign.exe
+          $public = & $tool keygen "$env:RUNNER_TEMP\update-key"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "NAVAK_UPDATE_TEST_PUBKEY=$public" >> $env:GITHUB_ENV
+          "UPDATE_SIGN_TOOL=$tool" >> $env:GITHUB_ENV
+          "UPDATE_KEY=$env:RUNNER_TEMP\update-key\test.key" >> $env:GITHUB_ENV
+
+      - name: Build version 1
+        run: pwsh -NoProfile -File scripts/dist.ps1 -Jobs 4 -UpdateTestKey
+
+      - name: Build version 2 (same code, version raised for the build only)
+        run: |
+          pwsh -NoProfile -File scripts/dist.ps1 -Jobs 4 -UpdateTestKey -Version ${{ steps.versions.outputs.v2 }}
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git status --short
+          if (git status --short Cargo.toml Cargo.lock) { throw 'dist.ps1 left Cargo.toml or Cargo.lock changed' }
+
+      - name: Install vpk
+        run: |
+          dotnet tool install -g vpk --version $env:VPK_VERSION
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "$env:USERPROFILE\.dotnet\tools" >> $env:GITHUB_PATH
+
+      - name: Pack both versions
+        run: |
+          dotnet tool list -g
+          $v1 = '${{ steps.versions.outputs.v1 }}'
+          $v2 = '${{ steps.versions.outputs.v2 }}'
+          pwsh -NoProfile -File scripts/pack.ps1 -DistDir "dist/navak-$v1" -Version $v1 -OutputDir releases
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Version 2 replaces Setup.exe in the folder: keep version 1's release apart.
+          Copy-Item -Recurse releases releases-v1
+          pwsh -NoProfile -File scripts/pack.ps1 -DistDir "dist/navak-$v2" -Version $v2 -OutputDir releases
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem releases-v1, releases | Format-Table FullName, Length -AutoSize | Out-String -Width 200
+
+      - name: Smoke test
+        run: |
+          $v1 = '${{ steps.versions.outputs.v1 }}'
+          $v2 = '${{ steps.versions.outputs.v2 }}'
+          $setup = Get-ChildItem releases-v1 -Filter '*-Setup.exe' | Select-Object -First 1
+          $full = Get-ChildItem releases -Filter "*-$v2-full.nupkg" | Select-Object -First 1
+          pwsh -NoProfile -File scripts/installer-smoke.ps1 -SetupV1 $setup.FullName -PackageV2 $full.FullName `
+            -V1 $v1 -V2 $v2 -WorkDir "$env:RUNNER_TEMP\smoke" -ReleasesDir releases `
+            -SignTool $env:UPDATE_SIGN_TOOL -UpdateKey $env:UPDATE_KEY
+          exit $LASTEXITCODE
+
+      - name: Collect logs
+        if: always()
+        run: |
+          $dest = "$env:RUNNER_TEMP\smoke\collected"
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          # Velopack's own logs wherever they ended up, and its temporary folders.
+          Get-ChildItem $env:LOCALAPPDATA, $env:TEMP -Filter '*velopack*' -Force -ErrorAction SilentlyContinue |
+            ForEach-Object { "found: $($_.FullName)"; Copy-Item -Recurse -Force $_.FullName $dest -ErrorAction SilentlyContinue }
+          Get-ChildItem "$env:LOCALAPPDATA\Navak.Desktop" -Recurse -Force -ErrorAction SilentlyContinue | ForEach-Object FullName
+          Get-ChildItem releases-v1, releases -ErrorAction SilentlyContinue |
+            ForEach-Object { '{0} {1}' -f $_.FullName, $_.Length } | Set-Content "$dest\release-files.txt"
+          Get-ChildItem -Recurse "$env:RUNNER_TEMP\smoke" | ForEach-Object FullName
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installer-smoke-logs
+          path: |
+            ${{ runner.temp }}/smoke/*.log
+            ${{ runner.temp }}/smoke/*.out
+            ${{ runner.temp }}/smoke/*.err
+            ${{ runner.temp }}/smoke/feed/latest.json*
+            ${{ runner.temp }}/smoke/*.json
+            ${{ runner.temp }}/smoke/*.manifest
+            ${{ runner.temp }}/smoke/home/logs/**
+            ${{ runner.temp }}/smoke/collected/**
+          if-no-files-found: warn
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installer-releases
+          path: |
+            releases-v1/
+            releases/
+          if-no-files-found: warn
+          retention-days: 3
+
+  budget:
+    name: performance budgets
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: rustup show
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: installer-budget
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+
+      - name: Engine memory (just budget)
+        run: just budget
+
+      - name: Window cold start
+        run: |
+          cargo build --release --locked -j 3 -p navak-app
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-CimInstance Win32_VideoController | Format-Table Name, DriverVersion, AdapterRAM -AutoSize | Out-String
+          $out = powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/app-startup.ps1 -Runs 5 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          $out
+          $median = [regex]::Match($out, 'from_creation_ms min=[\d.,]+ median=([\d.,]+)').Groups[1].Value -replace ',', ''
+          # The runner has no GPU (Hyper-V video): the window draws in software and
+          # still starts, so a missing first frame is a failure, not a skip.
+          if ($code -ne 0 -or -not $median) {
+            "FAIL window: no first frame (exit $code)"
+            exit 1
+          }
+          $ms = [double]::Parse($median, [Globalization.CultureInfo]::InvariantCulture)
+          $verdict = if ($ms -le 300) { 'PASS' } else { 'FAIL' }
+          "$verdict window cold start: median $ms ms from process creation, budget 300 ms (software rendering on a CI runner)"
+          if ($verdict -eq 'FAIL') { exit 1 }

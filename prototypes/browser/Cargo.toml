@@ -1,0 +1,77 @@
+[package]
+name = "browser-proto"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+repository = "https://github.com/manch1915/Navak"
+description = "Measurement prototype: WebView2 in a helper process, driven over CDP, embedded next to a gpui window"
+
+# Standalone: not part of the main workspace, own Cargo.lock and target dir
+# (prototypes/browser/target).
+[workspace]
+
+[[bin]]
+name = "navak-browser"
+path = "src/bin/preview_view/main.rs"
+
+[[bin]]
+name = "navak-artifact-render"
+path = "src/bin/artifact_render/main.rs"
+
+[[bin]]
+name = "browser_gpui_host"
+path = "src/bin/browser_gpui_host.rs"
+required-features = ["gpui-host"]
+
+[features]
+default = ["gpui-host"]
+gpui-host = ["dep:gpui-kit", "dep:raw-window-handle"]
+
+[dependencies]
+anyhow = "1.0.105"
+base64 = "0.22.1"
+png = "0.18.1"
+resvg = { version = "=0.49.0", default-features = false, features = ["text", "system-fonts"] }
+serde_json = "1.0.154"
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10.9"
+url = "2.5.9"
+webview2-com = "0.39.1"
+windows = { version = "0.62.2", features = [
+    "Foundation",
+    "Graphics",
+    "Graphics_Capture",
+    "Graphics_DirectX",
+    "Graphics_DirectX_Direct3D11",
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_System_WinRT",
+    "Win32_System_WinRT_Direct3D11",
+    "Win32_System_WinRT_Graphics_Capture",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_Storage_Xps",
+    "Win32_System_Com",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Pipes",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+    "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+windows-core = "0.62.2"
+gpui-kit = { version = "=0.12.0", default-features = false, features = ["gpui-pre"], optional = true }
+raw-window-handle = { version = "0.6.2", optional = true }
+
+[profile.release]
+debug = false

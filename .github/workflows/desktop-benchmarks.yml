@@ -1,0 +1,119 @@
+name: Desktop memory and startup
+on:
+  workflow_call:
+    inputs:
+      build_version:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      navak_tag:
+        description: Published Windows release tag
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: windows-2025
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      matrix:
+        replica: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run isolated observer self-test
+        shell: pwsh
+        run: ./bench/windows/test.ps1 -Output "$env:RUNNER_TEMP/observer-test"
+      - name: Provide the same Codex CLI for each client
+        shell: pwsh
+        run: |
+          $folder = New-Item -Type Directory "$env:RUNNER_TEMP/common-agent"
+          $archive = "$env:RUNNER_TEMP/codex-windows.zip"
+          curl.exe --fail --silent --show-error --location --retry 3 --output $archive 'https://github.com/openai/codex/releases/download/rust-v0.177.4/codex-x86_64-pc-windows-msvc.exe.zip'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((Get-FileHash $archive).Hash -ne 'f981b85130babc82ad8618d4c132639e082574ce2efbe4ce4b941f44e4628f3b') { throw 'Codex archive checksum differs.' }
+          $extract = New-Item -Type Directory "$env:RUNNER_TEMP/codex-extracted"
+          tar.exe -xf $archive -C $extract.FullName
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $binaries = @(Get-ChildItem $extract.FullName -Recurse -File -Filter '*.exe' | Where-Object { (Get-FileHash $_.FullName).Hash -eq 'a7e945068d6eee4c2f6ffbaf0e7532fb1f2fbee787f87c967c0303d81a19b03b' })
+          if ($binaries.Count -ne 1) { throw 'Expected exactly one official agent binary.' }
+          Copy-Item -LiteralPath $binaries[0].FullName -Destination "$folder/codex.exe"
+      - name: Download this run's verified Windows package
+        if: inputs.build_version != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: release-${{ inputs.build_version }}
+          path: ${{ runner.temp }}/navak-build
+      - name: Prepare all official release payloads ahead of measurement
+        shell: pwsh
+        env:
+          NAVAK_TAG: ${{ inputs.navak_tag }}
+          BUILD_VERSION: ${{ inputs.build_version }}
+        run: |
+          $paths=@{}
+          if ($env:BUILD_VERSION) {
+            if ($env:BUILD_VERSION -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid build version.' }
+            $source = "$env:RUNNER_TEMP/navak-build/releases"
+            $package = @(Get-ChildItem -LiteralPath $source -File -Filter '*-full.nupkg')
+            if ($package.Count -ne 1) { throw 'Expected one Windows package.' }
+            $setup = Get-Item "$source/Navak.Desktop-win-Setup.exe"
+            $checks = Get-Content "$source/SHA256SUMS"
+            foreach ($file in @($package[0], $setup)) {
+              $hash = (Get-FileHash $file.FullName).Hash.ToLowerInvariant()
+              if (@($checks | Where-Object { $_ -ceq "$hash  $($file.Name)" }).Count -ne 1) { throw 'Release checksum differs.' }
+            }
+            $dir = New-Item -Type Directory "$env:RUNNER_TEMP/client-navak"
+            & 'C:\Program Files\7-Zip\7z.exe' x -y -bd -bso0 "-o$dir/payload" $package[0].FullName
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $exe = @(Get-ChildItem "$dir/payload" -Recurse -File -Filter navak-app.exe)
+            if ($exe.Count -ne 1) { throw 'Expected the production window.' }
+            & ./scripts/check-dist-files.ps1 -Directory $exe[0].DirectoryName -Installed
+            $paths.navak = $exe[0].FullName
+            $size = (Get-ChildItem $exe[0].DirectoryName -File -Recurse | Measure-Object Length -Sum).Sum
+            @{tag="v$env:BUILD_VERSION";setup=$setup.Name;downloadBytes=$setup.Length;setupSha256=(Get-FileHash $setup.FullName).Hash;payloadBytes=$size;appSha256=(Get-FileHash $paths.navak).Hash}|ConvertTo-Json|Set-Content "$dir/package.json"
+          } else {
+            $paths.navak=./bench/windows/prepare-navak.ps1 -Tag $env:NAVAK_TAG -OutDir "$env:RUNNER_TEMP/client-navak"
+          }
+          foreach($p in 'monitor','opencodexui') {
+            $paths[$p]=./bench/windows/prepare.ps1 -Product $p -OutDir "$env:RUNNER_TEMP/client-$p"
+          }
+          $paths|ConvertTo-Json|Set-Content "$env:RUNNER_TEMP/client-paths.json"
+      - name: Measure all three clients sequentially on this VM
+        shell: pwsh
+        env:
+          REPLICA: ${{ matrix.replica }}
+        run: |
+          $paths=Get-Content -Raw "$env:RUNNER_TEMP/client-paths.json"|ConvertFrom-Json -AsHashtable
+          $orders=@('navak,monitor,opencodexui','monitor,opencodexui,navak','opencodexui,navak,monitor','opencodexui,monitor,navak','navak,opencodexui,monitor')
+          $order=$orders[([int]$env:REPLICA)-1].Split(',')
+          $out=New-Item -ItemType Directory "$env:RUNNER_TEMP/results"
+          @{replica=$env:REPLICA;order=$order;runId=$env:GITHUB_RUN_ID;attempt=$env:GITHUB_RUN_ATTEMPT;image=$env:ImageVersion}|ConvertTo-Json|Set-Content "$out/block.json"
+          $failures = @()
+          foreach($p in $order) {
+            try {
+              ./bench/windows/measure.ps1 -Product $p -Executable $paths[$p] -CodexBin "$env:RUNNER_TEMP/common-agent/codex.exe" -Trials 2 -Output "$out/$p"
+            } catch {
+              $failures += $p
+              Write-Warning "$p could not complete its measurements: $_"
+              $last = Get-ChildItem "$out/$p" -File -Filter 'trial-*.json' -ErrorAction SilentlyContinue | Sort-Object Name | Select-Object -Last 1
+              if (!$last -or !(Get-Content -Raw $last.FullName | ConvertFrom-Json).treeClosed) { throw 'Could not confirm process cleanup.' }
+            }
+          }
+          if ($failures.Count) { throw "Incomplete measurements for $($failures -join ', ')." }
+      - name: Save observations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-block-${{ matrix.replica }}
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/results/block.json
+            ${{ runner.temp }}/results/*/environment.json
+            ${{ runner.temp }}/results/*/trial-*.json
+            ${{ runner.temp }}/results/*/frame-*.png
+            ${{ runner.temp }}/client-*/release.json
+            ${{ runner.temp }}/client-*/package.json

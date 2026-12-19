@@ -1,0 +1,67 @@
+env|INFO|runner
+env|INFO|install root
+env|PASS|nothing installed yet
+install|INFO|Setup.exe manifest
+install|INFO|Setup.exe size
+install|PASS|Setup.exe --silent exit code
+install|PASS|installed into the user profile
+install|PASS|navak.exe in current
+install|PASS|navak-engine.exe in current
+install|PASS|navak-app.exe in current
+install|PASS|installed files match SHA256SUMS
+install|INFO|install folder
+install|PASS|Apps & features entry (HKCU Uninstall key)
+install|INFO|uninstall entry
+install|PASS|entry shows version 1
+install|PASS|nothing written for all users (HKLM)
+install|PASS|shortcut into the install folder
+install|PASS|navak.exe folder on the user PATH
+install|PASS|a new shell finds navak
+install|PASS|install hook ran in the installed layout
+install|PASS|install hook steps ok
+install|PASS|install hook turned autostart on
+install|PASS|autostart registered after install, into the install folder
+install|PASS|no autostart choice recorded by the install
+install|PASS|navak --version
+engine1|PASS|navak paths uses NAVAK_HOME
+engine1|PASS|navak engine start
+engine1|PASS|engine answers engine status
+engine1|PASS|engine runs from the install folder
+engine1|PASS|tray icon on by default (engine owns its tray window)
+engine1|PASS|navak engine autostart status says on
+engine1|PASS|navak engine stop
+engine1|PASS|engine process exited
+engine1|PASS|navak engine start again
+engine1|PASS|engine answers engine status again
+uninstall|PASS|autostart is on before the uninstall
+uninstall|INFO|files in the engine home before the uninstall
+uninstall|PASS|QuietUninstallString exit code
+uninstall|PASS|install folder emptied
+uninstall|INFO|install folder itself
+uninstall|PASS|engine is gone
+uninstall|PASS|Apps & features entry removed
+uninstall|PASS|shortcuts removed
+uninstall|PASS|PATH entry removed
+uninstall|PASS|autostart entry removed
+uninstall|PASS|toast identity removed
+uninstall|PASS|uninstall hook ran
+uninstall|PASS|no hook step failed
+uninstall|PASS|user data kept|smoke-user-data.txt
+uninstall|PASS|user data kept|smoke-user-settings.txt
+uninstall|PASS|engine home (database, history, settings) kept
+uninstall|PASS|the user's autostart choice kept
+uninstall|PASS|registry and folders as before install (install-diff.ps1)
+reinstall|PASS|Setup.exe --silent exit code
+reinstall|PASS|installed files match SHA256SUMS
+reinstall|PASS|autostart registered again
+reinstall|PASS|engine home still complete
+reinstall|PASS|user data kept|smoke-user-data.txt
+reinstall|PASS|user data kept|smoke-user-settings.txt
+reinstall|PASS|engine starts on the kept data
+reinstall|PASS|engine answers engine status
+reinstall|PASS|sessions list reads the kept database
+reinstall|PASS|second uninstall exit code
+reinstall|PASS|autostart entry removed by the second uninstall
+reinstall|PASS|engine home kept after the second uninstall
+reinstall|PASS|user data kept after the second uninstall|smoke-user-data.txt
+reinstall|PASS|user data kept after the second uninstall|smoke-user-settings.txt

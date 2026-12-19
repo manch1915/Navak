@@ -1,0 +1,36 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Distribution folders built by `just dist`
+/dist/
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+Thumbs.db
+desktop.ini
+
+# Local data
+*.db
+*.db-wal
+*.db-shm
+*.log
+.env
+.env.*
+
+# Reference screenshots of other products stay local
+/docs/references/shots/
+
+# Local tool state
+/.claude/
+**/.claude/autoharness/
+/crates/navak-agents/tests/fixtures/claude/raw/
+.local/
+/THIRD-PARTY-LICENSES.html
+
+# Microsoft ConPTY package downloaded for the terminal prototype; never committed
+/prototypes/terminal/vendor/
+/prototypes/terminal/target/
+/prototypes/terminal/out/

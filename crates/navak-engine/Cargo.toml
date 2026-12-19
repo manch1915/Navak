@@ -1,0 +1,94 @@
+[package]
+name = "navak-engine"
+description = "Background engine that owns sessions and shared services"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["approved-window-capture"]
+approved-window-capture = ["navak-desktop/approved-window-capture"]
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+navak-core.workspace = true
+navak-ipc.workspace = true
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+rustix = { version = "1.1.6", features = ["fs", "process"] }
+tokio = { version = "1.54.1", features = ["rt", "signal", "sync", "time", "net", "io-util", "macros"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+navak-store.workspace = true
+
+[target."cfg(windows)".dependencies]
+navak-desktop = { version = "0.1.1", path = "../navak-desktop" }
+base64 = "0.22.1"
+ring = "0.17.14"
+tempfile = "3.27.0"
+hmac = "0.12.1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+jiff = "1.0.3"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+sha2 = "0.10.9"
+navak-agents.workspace = true
+navak-artifacts = { version = "0.1.1", path = "../navak-artifacts" }
+navak-files = { version = "0.1.0", path = "../navak-files" }
+navak-git = { version = "0.1.0", path = "../navak-git" }
+navak-mcp.workspace = true
+navak-notes = { version = "0.1.1", path = "../navak-notes" }
+navak-notify.workspace = true
+navak-outbox = { version = "0.1.1", path = "../navak-outbox" }
+navak-pipeline = { version = "0.1.1", path = "../navak-pipeline" }
+navak-plugins = { path = "../navak-plugins", features = ["installed-storage"] }
+navak-preview = { version = "0.1.1", path = "../navak-preview" }
+navak-providers = { version = "0.1.1", path = "../navak-providers" }
+navak-redact = { version = "0.1.1", path = "../navak-redact" }
+navak-schedule = { version = "0.1.1", path = "../navak-schedule" }
+navak-search = { version = "0.1.1", path = "../navak-search" }
+navak-sessions.workspace = true
+navak-skills = { version = "0.1.1", path = "../navak-skills" }
+navak-store.workspace = true
+navak-remote = { path = "../navak-remote" }
+navak-telegram = { path = "../navak-telegram" }
+navak-term = { version = "0.1.0", path = "../navak-term" }
+navak-voice = { path = "../navak-voice" }
+navak-win.workspace = true
+sys-locale = "0.3.2"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "signal", "sync", "time", "process", "io-util", "net", "fs"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+toml = "1.2.3"
+tracing = "0.1.44"
+tracing-subscriber = "0.3.23"
+uuid = { version = "1.29.3", features = ["v4"] }
+tray-icon = { version = "0.28.0", default-features = false }
+navak-browser-tools = { version = "0.1.1", path = "../navak-browser-tools" }
+
+[target."cfg(windows)".dev-dependencies]
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+gif = "0.14.2"
+http = "1"
+navak-fake-llm = { version = "0.1.1", path = "../navak-fake-llm" }
+navak-update = { path = "../navak-update", features = ["testing"] }
+rmcp = { version = "3.12.0", default-features = false, features = ["client", "server", "transport-streamable-http-client-reqwest", "reqwest-tls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio = { version = "1.54.1", features = ["io-util", "test-util"] }
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dev-dependencies]
+tempfile = "3.27.0"
+navak-win.workspace = true
+uuid = { version = "1.29.3", features = ["v4"] }
+
+[build-dependencies]
+embed-resource = "3.0.12"

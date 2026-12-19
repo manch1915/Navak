@@ -1,0 +1,26 @@
+[package]
+name = "terminal-proto"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Measurement prototype (PLAN 8.1): alacritty_terminal on the system ConPTY against Microsoft's conpty.dll + OpenConsole.exe"
+
+# Standalone: not part of the main workspace, own Cargo.lock and target dir.
+[workspace]
+
+[dependencies]
+alacritty_terminal = { version = "0.26.0", default-features = false }
+windows-sys = { version = "0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Pipes",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+] }
+
+[profile.release]
+debug = false

@@ -1,0 +1,5 @@
+{"method":"initialize","id":1,"params":{"clientInfo":{"name":"navak_fixture","version":"0.1.0"},"capabilities":{"experimentalApi":true}}}
+{"method":"initialized"}
+{"method":"thread/start","id":2,"params":{"cwd":"C:\\Users\\user\\AppData\\Local\\Temp\\navak-codex-_wk_hgc0\\ws","model":"gpt-6-luna","sandbox":"read-only","approvalPolicy":"on-request","approvalsReviewer":"user","ephemeral":true}}
+{"method":"turn/start","id":3,"params":{"threadId":"b0000000-0000-4000-8000-5df057659eba","input":[{"type":"text","text":"Run this exact PowerShell command with your shell tool: Set-Content -Path probe.txt -Value navak-probe . The sandbox is read-only, so ask for escalated permissions for this command on the first try. Then reply with one word: done.","text_elements":[]}],"effort":"low"}}
+{"id":0,"result":{"decision":"accept"}}

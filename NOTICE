@@ -1,0 +1,8 @@
+Navak
+Copyright 2026 The Skiff authors and Navak contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party components are distributed under their own licenses. The full
+list is generated with cargo-about into THIRD-PARTY-LICENSES.html and ships
+next to the application.

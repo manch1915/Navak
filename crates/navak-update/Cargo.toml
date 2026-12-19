@@ -1,0 +1,61 @@
+[package]
+name = "navak-update"
+description = "Signed update manifest and background download of a verified update package"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+minisign-verify = "0.3.0"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+semver = "1.0.28"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.10.9"
+navak-core.workspace = true
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["rt", "sync", "time", "fs", "io-util"] }
+tracing = "0.1.44"
+# Test signing (`testing` module, `update_test_sign` example): never in a product build.
+blake2 = { version = "0.10", optional = true }
+ring = { version = "0.17.14", optional = true }
+
+[features]
+# Throwaway minisign keys and signatures for tests of other crates and the
+# installer's smoke test. Off by default; no product build enables it.
+testing = ["dep:blake2", "dep:ring"]
+
+[[example]]
+name = "update_test_sign"
+required-features = ["testing"]
+
+# Release keys: make a pair, print the public key, sign `latest.json`. Uses only the
+# dev-dependencies below, so a product build never compiles it; `test = true` runs its tests
+# with `cargo test -p navak-update`.
+[[example]]
+name = "release-key"
+path = "examples/release_key/main.rs"
+test = true
+
+[dev-dependencies]
+same-file = "1.0.6"
+blake2 = "0.10"
+ring = "0.17.14"
+tempfile = "3.27.0"
+tokio = { version = "1.54.1", features = ["rt", "rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }
+
+[target."cfg(windows)".dev-dependencies]
+navak-win.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+rustix = { version = "1.1.6", features = ["fs"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+navak-win.workspace = true

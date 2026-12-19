@@ -1,0 +1,270 @@
+{
+  "version": "0.1.1",
+  "build": "Optimized Ubuntu x86-64 binary; renderer selection tested on the same executable.",
+  "binary": {
+    "bytes": 481048,
+    "sha256": "7e31a09db760561fff8b38de002f7dd925b08b0d7ed50b2c5d9eab20dd7c64b1"
+  },
+  "os": "Ubuntu 24.04 LTS",
+  "kernel": "6.6.87.1-microsoft-standard-WSL2",
+  "architecture": "x86_64",
+  "gtk": "4.14.5",
+  "display": "dedicated Xvfb, 1280x1024x24, X11, scale 1",
+  "scenario": "Empty mapped GTK window; no Codex process. Isolated X11 with no DRI3 or AT-SPI service. Accessibility was left at its default for both modes.",
+  "memoryUnit": "KiB",
+  "runs": [
+    {
+      "rendererOverride": null,
+      "accessibilityOverride": null,
+      "processToMappedMs": 30261.69,
+      "samples": [
+        {
+          "processes": 1,
+          "rss": 231576,
+          "pss": 208494,
+          "private": 187020
+        },
+        {
+          "processes": 1,
+          "rss": 232804,
+          "pss": 209722,
+          "private": 188248
+        },
+        {
+          "processes": 1,
+          "rss": 237312,
+          "pss": 214230,
+          "private": 192756
+        }
+      ]
+    },
+    {
+      "rendererOverride": "cairo",
+      "accessibilityOverride": null,
+      "processToMappedMs": 547.96,
+      "samples": [
+        {
+          "processes": 1,
+          "rss": 111620,
+          "pss": 88522,
+          "private": 67016
+        },
+        {
+          "processes": 1,
+          "rss": 111620,
+          "pss": 88522,
+          "private": 67016
+        },
+        {
+          "processes": 1,
+          "rss": 111620,
+          "pss": 88522,
+          "private": 67016
+        }
+      ]
+    },
+    {
+      "rendererOverride": "cairo",
+      "accessibilityOverride": null,
+      "processToMappedMs": 568.09,
+      "samples": [
+        {
+          "processes": 1,
+          "rss": 112048,
+          "pss": 88964,
+          "private": 67484
+        },
+        {
+          "processes": 1,
+          "rss": 112048,
+          "pss": 88964,
+          "private": 67484
+        },
+        {
+          "processes": 1,
+          "rss": 112048,
+          "pss": 88964,
+          "private": 67484
+        }
+      ]
+    },
+    {
+      "rendererOverride": null,
+      "accessibilityOverride": null,
+      "processToMappedMs": 12502.74,
+      "samples": [
+        {
+          "processes": 1,
+          "rss": 237144,
+          "pss": 214104,
+          "private": 192640
+        },
+        {
+          "processes": 1,
+          "rss": 239700,
+          "pss": 216620,
+          "private": 195136
+        },
+        {
+          "processes": 1,
+          "rss": 241240,
+          "pss": 218160,
+          "private": 196676
+        }
+      ]
+    },
+    {
+      "rendererOverride": null,
+      "accessibilityOverride": null,
+      "processToMappedMs": 8752.2,
+      "samples": [
+        {
+          "processes": 1,
+          "rss": 240524,
+          "pss": 217494,
+          "private": 196052
+        },
+        {
+          "processes": 1,
+          "rss": 240904,
+          "pss": 217874,
+          "private": 196432
+        },
+        {
+          "processes": 1,
+          "rss": 242184,
+          "pss": 219154,
+          "private": 197712
+        }
+      ]
+    },
+    {
+      "rendererOverride": "cairo",
+      "accessibilityOverride": null,
+      "processToMappedMs": 626.75,
+      "samples": [
+        {
+          "processes": 1,
+          "rss": 111396,
+          "pss": 88294,
+          "private": 66796
+        },
+        {
+          "processes": 1,
+          "rss": 111396,
+          "pss": 88294,
+          "private": 66796
+        },
+        {
+          "processes": 1,
+          "rss": 111396,
+          "pss": 88294,
+          "private": 66796
+        }
+      ]
+    }
+  ],
+  "medians": {
+    "default": {
+      "process_to_mapped_ms": 12502.74,
+      "Rss": 239700,
+      "Pss": 216620,
+      "Private": 195136
+    },
+    "cairo": {
+      "process_to_mapped_ms": 568.09,
+      "Rss": 111620,
+      "Pss": 88522,
+      "Private": 67016
+    }
+  },
+  "finalProductDefault": {
+    "binary": {
+      "bytes": 481184,
+      "sha256": "8b1aa625dbd78dc3b49413adda574e537af61360bd39534bcc694ed00a39fe70"
+    },
+    "medians": {
+      "process_to_mapped_ms": 567.67,
+      "Rss": 111196,
+      "Pss": 87430,
+      "Private": 65296
+    },
+    "runs": [
+      {
+        "processToMappedMs": 3490.91,
+        "rendererOverride": null,
+        "accessibilityOverride": null,
+        "samples": [
+          {
+            "rss": 111124,
+            "pss": 87302,
+            "private": 65132
+          },
+          {
+            "rss": 111124,
+            "pss": 87302,
+            "private": 65132
+          },
+          {
+            "rss": 111124,
+            "pss": 87302,
+            "private": 65132
+          }
+        ]
+      },
+      {
+        "processToMappedMs": 567.67,
+        "rendererOverride": null,
+        "accessibilityOverride": null,
+        "samples": [
+          {
+            "rss": 111352,
+            "pss": 87562,
+            "private": 65412
+          },
+          {
+            "rss": 111352,
+            "pss": 87562,
+            "private": 65412
+          },
+          {
+            "rss": 111352,
+            "pss": 87562,
+            "private": 65412
+          }
+        ]
+      },
+      {
+        "processToMappedMs": 521.31,
+        "rendererOverride": null,
+        "accessibilityOverride": null,
+        "samples": [
+          {
+            "rss": 111196,
+            "pss": 87430,
+            "private": 65296
+          },
+          {
+            "rss": 111196,
+            "pss": 87430,
+            "private": 65296
+          },
+          {
+            "rss": 111196,
+            "pss": 87430,
+            "private": 65296
+          }
+        ]
+      }
+    ]
+  },
+  "verifiedLocalDeb": {
+    "filename": "navak-desktop_0.1.1_amd64.deb",
+    "sha256": "63b6d7e99c3cbc778a418b9ef9ff26f586298e440c4d0e51aaae3f2d9400949e",
+    "downloadBytes": 2932114,
+    "installedKiB": 9328,
+    "windowBytes": 483064,
+    "windowSha256": "d797838f52a1b19cb61457867c74921fecebd35fd056fff3ca53a94af1213dc8",
+    "note": "The complete three-launch memory series above was recorded before the native API boundary was moved. No new median was calculated for this package."
+  }
+}

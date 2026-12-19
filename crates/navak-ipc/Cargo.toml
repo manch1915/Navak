@@ -1,0 +1,27 @@
+[package]
+name = "navak-ipc"
+description = "The protocol and transport between the Navak engine and its clients"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+navak-core.workspace = true
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["net", "io-util", "rt", "sync", "time", "macros"] }
+tracing = "0.1.44"
+
+[target."cfg(windows)".dependencies]
+navak-win.workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "time", "net", "io-util", "sync"] }

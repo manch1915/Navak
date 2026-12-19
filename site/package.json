@@ -1,0 +1,21 @@
+{
+  "name": "navak-site",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=22.23.4" },
+  "scripts": {
+    "sync-docs": "node scripts/sync-docs.mjs",
+    "dev": "npm run sync-docs && astro dev",
+    "build": "npm run sync-docs && astro build",
+    "preview": "astro preview",
+    "check-download": "node scripts/check-download.mjs",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.2",
+    "astro": "^7.2.10",
+    "sharp": "^0.35.6"
+  }
+}

@@ -1,0 +1,4 @@
+{"method":"initialize","id":1,"params":{"clientInfo":{"name":"navak_fixture","version":"0.1.0"},"capabilities":{"experimentalApi":true}}}
+{"method":"initialized"}
+{"method":"windowsSandbox/readiness","id":2,"params":{}}
+{"method":"model/list","id":3,"params":{}}

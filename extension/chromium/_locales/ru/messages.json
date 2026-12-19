@@ -1,0 +1,33 @@
+{
+  "extName": { "message": "Navak: мост для браузера" },
+  "extDescription": { "message": "Даёт сессиям Navak работать во вкладках, которые вы им отдали. Пока Navak закрыт, ничего не происходит." },
+  "actionTitle": { "message": "Navak" },
+  "cmdStop": { "message": "Остановить все действия агентов в браузере" },
+  "statusChecking": { "message": "Проверяем связь…" },
+  "statusConnecting": { "message": "Подключение к Navak…" },
+  "statusStopOnly": { "message": "Канал остановки подключён" },
+  "statusConnected": { "message": "Подключено к Navak" },
+  "statusReconnecting": { "message": "Переподключение к Navak…" },
+  "statusUnavailable": { "message": "Navak не запущен" },
+  "statusDisconnected": { "message": "Нет связи" },
+  "statusHostMissing": { "message": "Мост Navak не найден" },
+  "statusVersionMismatch": { "message": "Обновите расширение для этой версии Navak" },
+  "statusStopped": { "message": "Управление остановлено" },
+  "statusRuntimeUnavailable": { "message": "Расширение недоступно" },
+  "statusRuntimeHint": { "message": "Откройте это окно снова, чтобы проверить связь." },
+  "tabsControlled": {
+    "message": "Вкладок под управлением агента: $COUNT$",
+    "placeholders": { "count": { "content": "$1" } }
+  },
+  "groupReleased": {
+    "message": "Navak · $TITLE$ (завершено)",
+    "placeholders": { "title": { "content": "$1" } }
+  },
+  "stopButton": { "message": "Остановить" },
+  "resumeButton": { "message": "Возобновить" },
+  "resumePairButton": { "message": "Возобновить и подключить" },
+  "reconnectButton": { "message": "Подключиться к Navak повторно" },
+  "pairTitle": { "message": "Подключить этот браузер?" },
+  "pairHint": { "message": "Подключайте браузер, только если в окне Navak тот же код." },
+  "pairAllow": { "message": "Подключить браузер" }
+}

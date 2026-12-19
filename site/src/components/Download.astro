@@ -1,0 +1,68 @@
+---
+import { configuredUrl, manifestLinks } from './release.mjs';
+
+const { lang = 'ru' } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const manifestUrl = import.meta.env.PUBLIC_LATEST_JSON_URL?.trim();
+const links = manifestLinks(manifestUrl, base);
+const releases = configuredUrl(import.meta.env.PUBLIC_RELEASES_URL?.trim() || 'https://github.com/manch1915/Navak/releases', base);
+const en = lang === 'en';
+const t = en ? {
+  empty: 'The Windows installer and its SHA-256 checksum are published together on GitHub.', loading: 'Loading release information…',
+  expired: 'The release manifest has expired.',
+  fail: 'Release information is unavailable.', download: 'Download file', update: 'Download update package',
+  releases: 'Release files and installers', signature: 'Manifest signature', verify: 'Verify the download',
+} : {
+  empty: 'Установщик Windows и его контрольная сумма SHA-256 публикуются вместе на GitHub.', loading: 'Загружаются данные выпуска…',
+  expired: 'Срок действия манифеста выпуска истёк.',
+  fail: 'Данные выпуска недоступны.', download: 'Скачать файл', update: 'Скачать пакет обновления',
+  releases: 'Файлы выпуска и установщики', signature: 'Подпись манифеста', verify: 'Проверить загрузку',
+};
+---
+{links ? (
+  <div data-release-manifest={links.manifest} data-lang={lang} data-failure={t.fail}
+       data-loading={t.loading} data-expired={t.expired} data-download={t.download} data-update={t.update}>
+    <p role="status"></p>
+    <div data-package hidden>
+      <p><a></a></p>
+      <p>SHA-256 · <code></code></p>
+    </div>
+    <noscript><p>{en ? 'Open the verification steps below to check the release manually.' : 'Откройте инструкцию ниже, чтобы проверить выпуск вручную.'}</p></noscript>
+    <details>
+      <summary>{t.verify}</summary>
+      <p><a href={links.manifest}>latest.json</a> · <a href={links.signature}>{t.signature}</a></p>
+      <p>{en
+        ? 'Save both files together. In that folder, run minisign with a public key from a trusted copy of crates/navak-app/src/update/keys.rs.'
+        : 'Сохраните оба файла в одну папку. В ней запустите minisign с открытым ключом из доверенной копии crates/navak-app/src/update/keys.rs.'}</p>
+      <pre><code>{`$key = Read-Host "Minisign public key"
+minisign -Vm latest.json -x latest.json.minisig -P $key`}</code></pre>
+      <p>{en
+        ? 'After verifying the signature, check that channel is stable and expires is in the future. Save the package in the same folder. The hash check must return True.'
+        : 'После проверки подписи убедитесь, что канал (channel) — stable и срок (expires) ещё не истёк. Сохраните пакет в той же папке. При совпадении хеша команда вернёт True.'}</p>
+      <pre><code>{`$package = (Get-Content -Raw latest.json | ConvertFrom-Json).package
+(Get-FileHash -Algorithm SHA256 -LiteralPath $package.name).Hash -eq $package.sha256`}</code></pre>
+    </details>
+  </div>
+) : <p>{manifestUrl ? t.fail : t.empty}</p>}
+{releases && <p><a href={releases}>{t.releases}</a></p>}
+
+<script>
+  import { renderRelease } from './release.mjs';
+  for (const box of document.querySelectorAll<HTMLElement>('[data-release-manifest]')) {
+    void renderRelease(box);
+  }
+</script>
+
+<style>
+  [data-package] { overflow-wrap: anywhere; }
+  [data-package] code { white-space: normal; }
+  pre, pre code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  summary { cursor: pointer; }
+  a:focus-visible, summary:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+</style>

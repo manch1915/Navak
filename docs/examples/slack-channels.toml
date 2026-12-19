@@ -1,0 +1,6 @@
+# Скопируйте в pipelines/channels.toml внутри каталога настроек Navak.
+# server — имя уже подключённого MCP-сервера в профиле сессии.
+# owner_user_id — Slack user ID учётной записи, от которой сервер публикует сообщения.
+[slack]
+server = "slack"
+owner_user_id = "UOWNER"

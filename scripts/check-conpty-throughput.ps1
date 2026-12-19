@@ -1,0 +1,30 @@
+# Measure both Windows terminal backends with the original end-marker and time limits.
+[CmdletBinding()]
+param([ValidateSet('debug', 'release')] [string]$Profile = 'release')
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location -LiteralPath $root
+$arguments = @('test', '--locked', '-p', 'navak-term', '--test', 'conpty', '--no-run', '--message-format=json-render-diagnostics')
+if ($Profile -eq 'release') { $arguments += '--release' }
+$artifacts = @(cargo @arguments | ForEach-Object {
+    $message = $_ | ConvertFrom-Json
+    if ($message.reason -eq 'compiler-artifact' -and $message.target.name -eq 'conpty' -and $message.profile.test -and $message.executable) {
+        $message.executable
+    }
+})
+if ($LASTEXITCODE -or $artifacts.Count -ne 1) { throw 'Expected the compiled ConPTY test executable.' }
+$exe = Get-Item -LiteralPath $artifacts[0]
+& (Join-Path $PSScriptRoot 'conpty.ps1') $exe.DirectoryName
+$env:NAVAK_TEST_TERMINAL_NO_PROFILE = '1'
+$env:NAVAK_TEST_OFFSCREEN = '1'
+& $exe.FullName --test-threads=1
+if ($LASTEXITCODE) { throw 'Functional checks of the terminal backends failed.' }
+$output = @(& $exe.FullName a_50_mb_burst_should_pass_within_its_time_limit --exact --include-ignored --test-threads=1 --nocapture 2>&1)
+$exitCode = $LASTEXITCODE
+$output | Write-Output
+if ($exitCode) { throw "Terminal throughput test returned $exitCode." }
+$log = $output -join "`n"
+foreach ($variant in 'system','bundled') {
+    if (!$log.Contains("50 MB on the $variant ConPTY:")) { throw "Missing successful measurement for $variant ConPTY." }
+}
+if ($log -notmatch 'test result: ok\. 1 passed; 0 failed') { throw 'Expected one executed throughput test.' }

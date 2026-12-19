@@ -1,0 +1,33 @@
+{
+  "extName": { "message": "Navak Browser Bridge" },
+  "extDescription": { "message": "Lets Navak sessions work in tabs you give them. Nothing runs while Navak is closed." },
+  "actionTitle": { "message": "Navak" },
+  "cmdStop": { "message": "Stop all agent actions in the browser" },
+  "statusChecking": { "message": "Checking connection…" },
+  "statusConnecting": { "message": "Connecting to Navak…" },
+  "statusStopOnly": { "message": "Stop channel connected" },
+  "statusConnected": { "message": "Connected to Navak" },
+  "statusReconnecting": { "message": "Reconnecting to Navak…" },
+  "statusUnavailable": { "message": "Navak is not running" },
+  "statusDisconnected": { "message": "Not connected" },
+  "statusHostMissing": { "message": "Navak bridge not found" },
+  "statusVersionMismatch": { "message": "Update the extension to match Navak" },
+  "statusStopped": { "message": "Browser control stopped" },
+  "statusRuntimeUnavailable": { "message": "Extension unavailable" },
+  "statusRuntimeHint": { "message": "Reopen this popup to check the connection." },
+  "tabsControlled": {
+    "message": "Tabs under agent control: $COUNT$",
+    "placeholders": { "count": { "content": "$1" } }
+  },
+  "groupReleased": {
+    "message": "Navak · $TITLE$ (done)",
+    "placeholders": { "title": { "content": "$1" } }
+  },
+  "stopButton": { "message": "Stop control" },
+  "resumeButton": { "message": "Resume control" },
+  "resumePairButton": { "message": "Resume and pair" },
+  "reconnectButton": { "message": "Reconnect to Navak" },
+  "pairTitle": { "message": "Pair this browser?" },
+  "pairHint": { "message": "Pair only if the code matches the one in Navak." },
+  "pairAllow": { "message": "Pair browser" }
+}

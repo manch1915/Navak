@@ -1,0 +1,130 @@
+name: Native Unix desktop packages
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      version:
+        type: string
+        description: 'Workspace version to package (X.Y.Z)'
+        required: true
+  pull_request:
+    paths:
+      - '.github/workflows/unix-desktop.yml'
+      - 'assets/desktop/**'
+      - 'crates/navak-desktop-ui/**'
+      - 'scripts/package-unix-desktop.py'
+      - 'scripts/smoke-unix-desktop.py'
+      - 'scripts/verify-unix-foreground.py'
+      - 'Cargo.lock'
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-amd64
+            target: x86_64-unknown-linux-gnu
+          - os: macos-15
+            platform: macos-arm64-adhoc
+            target: aarch64-apple-darwin
+    name: Install and launch on ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      RUSTUP_TOOLCHAIN: stable
+      MACOSX_DEPLOYMENT_TARGET: '15.0'
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check host, version and expected package name
+        id: package
+        env:
+          WANTED: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(rustc -vV | sed -n 's/^host: //p')" = "$TARGET"
+          python3 - <<'PY'
+          import os, pathlib, re, tomllib
+          version = tomllib.loads(pathlib.Path("Cargo.toml").read_text())["workspace"]["package"]["version"]
+          if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+              raise ValueError("expected workspace version X.Y.Z")
+          wanted = os.environ["WANTED"].removeprefix("v")
+          if wanted and wanted != version:
+              raise ValueError(f"expected {wanted}, workspace is {version}")
+          filename = (f"navak-desktop_{version}_amd64.deb" if os.environ["RUNNER_OS"] == "Linux"
+                      else f"Navak-Desktop-{version}-macos-arm64-adhoc.dmg")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"version={version}\nfilename={filename}", file=output)
+          PY
+      - name: Install Linux build and display tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y build-essential pkg-config libgtk-4-dev desktop-file-utils xvfb xauth dbus-daemon
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.9.3
+      - name: Install the macOS disk image layout tool
+        if: runner.os == 'macOS'
+        run: |
+          python3 -m pip install --only-binary=:all: --require-hashes -r /dev/stdin <<'REQUIREMENTS'
+          dmgbuild==1.6.7 --hash=sha256:37ee5771c377beb3203d9164aae8046ffed8531c06edf9227f5788b3c599b1bf
+          ds-store==1.3.4 --hash=sha256:6d8ae662921846c96b03c244a92aab19a5b4fb3d9cada118fc83cace9250f049
+          mac-alias==2.2.4 --hash=sha256:c20f95f75d7f966dd8ea2f84c317d4ff4abee0db9cc8a13b454891c15aa04226
+          REQUIREMENTS
+      - name: Test the native desktop controller and protocol
+        run: cargo test --locked -p navak-desktop-ui
+      - name: Lint the native desktop targets
+        run: |
+          rustup component add clippy
+          cargo clippy --locked -p navak-win --lib --features unix-desktop-window -- -D warnings
+          cargo clippy --locked -p navak-desktop-ui --all-targets -- -D warnings
+      - name: Build the native window and matching console and engine
+        run: cargo build --locked --release --target "$TARGET" -p navak-desktop-ui --bin navak-desktop -p navak-cli --bin navak -p navak-engine --bin navak-engine
+      - name: Collect licenses for the shipped crates
+        run: |
+          mkdir notices
+          for crate in navak-desktop-ui navak-cli navak-engine; do
+            cargo about generate --locked --target "$TARGET" --manifest-path "crates/$crate/Cargo.toml" --config about.toml about.hbs -o "notices/$crate-licenses.html"
+          done
+      - name: Create the native package
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+        run: python3 scripts/package-unix-desktop.py "$VERSION" "target/$TARGET/release" notices packages
+      - name: Install the package and exercise the window, console and engine
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+          PACKAGE: ${{ steps.package.outputs.filename }}
+        run: python3 scripts/smoke-unix-desktop.py "packages/$PACKAGE" "$VERSION"
+      - name: Record the checksum of the tested package
+        env:
+          PACKAGE: ${{ steps.package.outputs.filename }}
+        run: |
+          cd packages
+          shasum -a 256 "$PACKAGE" > "$PACKAGE.sha256"
+          shasum -a 256 --check "$PACKAGE.sha256"
+          cat "$PACKAGE.sha256" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.platform }}-${{ steps.package.outputs.version }}
+          if-no-files-found: error
+          path: |
+            packages/${{ steps.package.outputs.filename }}
+            packages/${{ steps.package.outputs.filename }}.sha256
+          retention-days: 14

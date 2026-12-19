@@ -1,0 +1,5 @@
+{"method":"initialize","id":1,"params":{"clientInfo":{"name":"navak_fixture","version":"0.1.0"},"capabilities":{"experimentalApi":true}}}
+{"method":"initialized"}
+{"method":"thread/start","id":2,"params":{"cwd":"C:\\Users\\user\\AppData\\Local\\Temp\\navak-codex-ykgnq0rw\\ws","model":"gpt-6-luna","sandbox":"read-only","approvalPolicy":"on-request","approvalsReviewer":"user","ephemeral":true}}
+{"method":"turn/start","id":3,"params":{"threadId":"b0000000-0000-4000-8000-1323a9835449","input":[{"type":"text","text":"Count from 1 to 300 in words, one number per line. Use no tools.","text_elements":[]}],"effort":"low"}}
+{"method":"turn/steer","id":4,"params":{"threadId":"b0000000-0000-4000-8000-1323a9835449","expectedTurnId":"b0000000-0000-4000-8000-3f291156d60d","input":[{"type":"text","text":"Stop counting now and reply with the single word: steered","text_elements":[]}]}}

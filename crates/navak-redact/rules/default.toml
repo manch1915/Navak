@@ -1,0 +1,212 @@
+# Built-in secret rules of navak-redact.
+#
+# The format follows the rules of gitleaks (https://github.com/gitleaks/gitleaks, MIT):
+# an id, a regular expression, the group that holds the secret, keywords that must occur
+# in the text before the expression is run, a minimum Shannon entropy of the secret and
+# an allowlist. The expressions themselves are written for Navak from the published
+# formats of each key; no rule text is copied from gitleaks.
+#
+# Fields of a rule:
+#   id            label shown in place of the secret: `‹secret: github-token›`
+#   description   what the rule finds
+#   regex         `regex` crate syntax (RE2-like, no backtracking, linear time)
+#   secret_group  capture group of the secret; by default 1 when the expression has a
+#                 group and 0 (the whole match) when it has none
+#   keywords      the rule runs only if one of them occurs in the text (ASCII case is
+#                 ignored); an empty list means the rule always runs
+#   entropy       minimum entropy of the secret in bits per character
+#   allowlist.regexes        a secret matching one of them is not masked
+#   allowlist.match_regexes  a match whose whole text matches one of them is not masked
+#
+# Order matters: where two rules find the same text, the earlier rule names it.
+
+[allowlist]
+description = "Placeholders from documentation and templates"
+regexes = [
+    '''(?i)x{6,}''',
+    '''(?i)example''',
+    '''(?i)(?:^|[_-])(?:your|my|the|some)[_-]''',
+    '''\*{4,}''',
+    '''\$\{''',
+    '''\{\{''',
+    '''(?i)redacted|placeholder''',
+]
+
+[[rule]]
+id = "private-key"
+description = "Private key block (PEM, OpenSSH, PGP), also inside JSON with escaped line breaks"
+regex = '''-----BEGIN[ A-Z0-9_-]{0,100}PRIVATE KEY(?: BLOCK)?-----(?:[A-Za-z0-9+/=\s\\:,.-]{32,}?-----END[ A-Z0-9_-]{0,100}PRIVATE KEY(?: BLOCK)?-----|[A-Za-z0-9+/=\s\\:,.-]{64,})'''
+keywords = ["PRIVATE KEY"]
+
+[[rule]]
+id = "anthropic-api-key"
+description = "Anthropic API and admin keys"
+regex = '''\b(sk-ant-[a-z]{2,10}\d{0,3}-[A-Za-z0-9_-]{32,300})'''
+keywords = ["sk-ant-"]
+entropy = 3.0
+
+[[rule]]
+id = "navak-relay-token"
+description = "Short-lived token for a local provider session"
+regex = '''(skr1_[0-9a-f]{64})'''
+keywords = ["skr1_"]
+
+[[rule]]
+id = "openai-api-key"
+description = "OpenAI keys: legacy, project, service account and admin"
+regex = '''\b(sk-(?:(?:proj|svcacct|admin)-)?[A-Za-z0-9_-]{32,300})'''
+keywords = ["sk-"]
+entropy = 3.0
+
+[[rule]]
+id = "github-token"
+description = "GitHub personal, OAuth, user-to-server, server-to-server and refresh tokens"
+regex = '''\b((?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,255})\b'''
+keywords = ["ghp_", "gho_", "ghu_", "ghs_", "ghr_"]
+entropy = 3.0
+
+[[rule]]
+id = "github-fine-grained-token"
+description = "GitHub fine-grained personal access token"
+regex = '''\b(github_pat_[A-Za-z0-9_]{50,255})\b'''
+keywords = ["github_pat_"]
+entropy = 3.0
+
+[[rule]]
+id = "gitlab-token"
+description = "GitLab personal, deploy, trigger, runner, feed, OAuth and other tokens"
+regex = '''\b((?:glpat|gldt|glptt|glrt|glsoat|glcbt|glimt|glft|gloas|glagent|glffct)-[A-Za-z0-9_-]{20,255})'''
+keywords = ["glpat-", "gldt-", "glptt-", "glrt-", "glsoat-", "glcbt-", "glimt-", "glft-", "gloas-", "glagent-", "glffct-"]
+entropy = 3.0
+
+[[rule]]
+id = "aws-access-key-id"
+description = "AWS access key id"
+regex = '''\b((?:AKIA|ASIA|ABIA|ACCA|A3T[A-Z0-9])[A-Z2-7]{16})\b'''
+keywords = ["AKIA", "ASIA", "ABIA", "ACCA", "A3T"]
+entropy = 3.0
+
+[[rule]]
+id = "aws-secret-access-key"
+description = "AWS secret access key after its name"
+regex = '''(?im)\baws[_.-]?secret[_.-]?(?:access[_.-]?)?key["']?[ \t]*(?::=|=>|[:=])[ \t]*["']?([A-Za-z0-9/+]{40})(?:[^A-Za-z0-9/+=]|$)'''
+keywords = ["aws"]
+entropy = 3.5
+
+[[rule]]
+id = "google-api-key"
+description = "Google API key"
+regex = '''(?m)\b(AIza[A-Za-z0-9_-]{35})(?:[^A-Za-z0-9_-]|$)'''
+keywords = ["AIza"]
+entropy = 3.0
+
+[[rule]]
+id = "google-oauth-token"
+description = "Google OAuth access token"
+regex = '''\b(ya29\.[A-Za-z0-9_-]{20,})'''
+keywords = ["ya29."]
+entropy = 3.0
+
+[[rule]]
+id = "stripe-secret-key"
+description = "Stripe secret and restricted keys"
+regex = '''\b((?:sk|rk)_(?:live|test)_[A-Za-z0-9]{20,255})'''
+keywords = ["sk_live_", "sk_test_", "rk_live_", "rk_test_"]
+entropy = 3.0
+
+[[rule]]
+id = "stripe-webhook-secret"
+description = "Stripe webhook signing secret"
+regex = '''\b(whsec_[A-Za-z0-9+/]{24,255})'''
+keywords = ["whsec_"]
+entropy = 3.0
+
+[[rule]]
+id = "slack-token"
+description = "Slack bot, user, app-level and refresh tokens"
+regex = '''\b(xox[abposre]-[A-Za-z0-9-]{10,255})'''
+keywords = ["xoxa-", "xoxb-", "xoxp-", "xoxo-", "xoxs-", "xoxr-", "xoxe-"]
+entropy = 3.0
+
+[[rule]]
+id = "slack-app-token"
+description = "Slack app-level token"
+regex = '''\b(xapp-\d-[A-Za-z0-9-]{20,255})'''
+keywords = ["xapp-"]
+entropy = 3.0
+
+[[rule]]
+id = "slack-webhook"
+description = "The secret path of a Slack incoming webhook"
+regex = '''hooks\.slack\.com/(?:services|workflows|triggers)/([A-Za-z0-9+/_-]{20,})'''
+keywords = ["hooks.slack.com"]
+
+[[rule]]
+id = "telegram-bot-token"
+description = "Telegram bot token, also inside an api.telegram.org URL"
+regex = '''(?m)(?:^|[^0-9])(\d{8,10}:AA[A-Za-z0-9_-]{33})(?:[^A-Za-z0-9_-]|$)'''
+keywords = [":AA"]
+
+[[rule]]
+id = "npm-token"
+description = "npm access token"
+regex = '''(?m)\b(npm_[A-Za-z0-9]{36})(?:[^A-Za-z0-9]|$)'''
+keywords = ["npm_"]
+entropy = 3.0
+
+[[rule]]
+id = "huggingface-token"
+description = "Hugging Face access token"
+regex = '''(?m)\b(hf_[A-Za-z0-9]{34,40})(?:[^A-Za-z0-9]|$)'''
+keywords = ["hf_"]
+entropy = 3.0
+
+[[rule]]
+id = "jwt"
+description = "JSON web token"
+regex = '''\b(eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})'''
+keywords = ["eyJ"]
+
+[[rule]]
+id = "bearer-token"
+description = "Token after `Bearer` (an Authorization header and alike)"
+regex = '''(?i)\bbearer[ \t]+([A-Za-z0-9._~+/-]{16,}=*)'''
+keywords = ["bearer"]
+entropy = 3.0
+
+[[rule]]
+id = "basic-auth"
+description = "Credentials after `Basic` in an Authorization header"
+regex = '''(?im)\bbasic[ \t]+([A-Za-z0-9+/]{16,}={0,2})(?:[^A-Za-z0-9+/=]|$)'''
+keywords = ["basic"]
+entropy = 3.0
+
+[[rule]]
+id = "url-password"
+description = "The password in a URL or connection string: scheme://user:password@host"
+regex = '''\b[A-Za-z][A-Za-z0-9+.-]{1,30}://[^\s:/?#@"'<>]{1,256}:([^\s/?#@"'<>]{1,256})@'''
+keywords = ["://"]
+
+[rule.allowlist]
+regexes = ['''^\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$''', '''^%[A-Za-z_][A-Za-z0-9_]*%$''']
+
+[[rule]]
+id = "generic-secret"
+description = "A value after a name such as password, token, secret or key"
+regex = '''(?im)[a-z0-9_.-]*?(?:password|passwd|passphrase|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?key|credentials?|пароль|токен|key)[a-z0-9_-]*["']?[ \t]*(?::=|=>|[:=])[ \t]*["'`]?([A-Za-z0-9_\-+/=.~!@$%^*]{8,256})(?:["'`\s,;)}\]&#<>]|$)'''
+keywords = ["password", "passwd", "passphrase", "pwd", "secret", "token", "key", "credential", "пароль", "Пароль", "ПАРОЛЬ", "токен", "Токен", "ТОКЕН"]
+entropy = 3.0
+
+[rule.allowlist]
+# Not values but names, numbers, paths and references to a value kept elsewhere.
+regexes = [
+    '''^[A-Za-z_]+$''',
+    '''^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+$''',
+    '''^\d+$''',
+    '''^\$''',
+    '''^%[A-Za-z_][A-Za-z0-9_]*%$''',
+    '''^(?:\.{0,2}/|~/)[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$''',
+    '''^(?:ssh-(?:rsa|ed25519|dss)|ecdsa-sha2-nistp\d+)$''',
+]
+# Public keys are not secrets.
+match_regexes = ['''(?i)pub(?:lic)?[_-]?key''']

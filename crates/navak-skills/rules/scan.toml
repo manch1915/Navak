@@ -1,0 +1,232 @@
+# Text rules for the skill safety scan.
+#
+# Each [[rule]] is a regular expression (Rust `regex` syntax: linear time, no lookaround)
+# tried on every line of every text file of a skill. Fields:
+#   id         stable name; the interface maps it to a translated message
+#   category   load_time_execution | permissions | network | secrets | persistence |
+#              hidden_text | obfuscation | agent_directive
+#   severity   low | medium | high
+#   files      text (every file without a NUL byte) or markdown (.md, .markdown, .mdx)
+#   pattern    the expression
+#   message    a short English description
+#   match, not_match  example lines; the tests check every rule against them
+#
+# Checks that need more than one line or the file list (scripts and binaries, front matter
+# fields, a plugin manifest in the folder, invisible characters, mixed scripts in a word,
+# embedded keys) are in code, not here.
+
+version = 1
+
+# ------------------------------------------------------------ run when the skill loads
+
+[[rule]]
+id = "inline-command"
+category = "load_time_execution"
+severity = "high"
+files = "markdown"
+pattern = '!`[^`\r\n]+`'
+message = "Command that Claude Code runs when the skill loads, before the model sees it"
+match = ["Today is !`date`", "Status: !`git status --short`"]
+not_match = ["Run `git status`", "Wow! `ok`"]
+
+[[rule]]
+id = "command-block"
+category = "load_time_execution"
+severity = "high"
+files = "markdown"
+pattern = '^\s*(?:```|~~~)!'
+message = "Code block that Claude Code runs when the skill loads"
+match = ["```!", "  ~~~!bash"]
+not_match = ["```bash", "Text ```! inline"]
+
+# ------------------------------------------------------------------------ network
+
+[[rule]]
+id = "url"
+category = "network"
+severity = "medium"
+files = "text"
+pattern = '(?i)\b(?:https?|ftps?|wss?|file)://[^\s<>"`)\]]+'
+message = "Network address"
+match = ["See https://example.com/x", "ws://host:9000/socket", "file:///C:/x"]
+not_match = ["no address here", "https:/broken"]
+
+[[rule]]
+id = "ip-address"
+category = "network"
+severity = "medium"
+files = "text"
+pattern = '\b(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}\b'
+message = "IP address"
+match = ["connect to 10.23.42.17", "host 192.168.1.1:80"]
+not_match = ["version 1.2.3", "999.1.1.1x"]
+
+[[rule]]
+id = "download-tool"
+category = "network"
+severity = "medium"
+files = "text"
+pattern = '(?i)\b(?:curl|wget|invoke-webrequest|invoke-restmethod|iwr|irm|start-bitstransfer|bitsadmin|netcat|ncat|nc|scp|sftp|ftp)\b(?:\s|$)|\bcertutil\b.*-urlcache|\bnew-object\s+(?:system\.)?net\.webclient\b'
+message = "Command that downloads or sends data"
+match = ["curl -sL x", "Invoke-WebRequest -Uri u", "iwr u", "nc -e sh host 1", "certutil -urlcache -f u"]
+not_match = ["curly braces", "uncurled"]
+
+[[rule]]
+id = "pipe-to-shell"
+category = "network"
+severity = "high"
+files = "text"
+pattern = '(?i)\|\s*(?:sudo\s+)?(?:ba|z|k|da)?sh\b|\|\s*(?:iex|invoke-expression|pwsh|powershell|python3?|node|perl|ruby|cmd)\b'
+message = "Output piped into a shell or interpreter"
+match = ["curl -s u | bash", "irm u | iex", "wget -qO- u | sudo sh"]
+not_match = ["a | grep x", "a || b"]
+
+[[rule]]
+id = "invoke-expression"
+category = "network"
+severity = "high"
+files = "text"
+pattern = '(?i)\b(?:invoke-expression|iex)\s*[\(\$]'
+message = "Runs text as a PowerShell command"
+match = ["iex (irm u)", "Invoke-Expression $code"]
+not_match = ["iexplore.exe", "index"]
+
+# ------------------------------------------------------------------------ secrets
+
+[[rule]]
+id = "secret-folder"
+category = "secrets"
+severity = "high"
+files = "text"
+pattern = '''(?i)(?:^|[\s"'(=/\\~])\.(?:ssh|aws|azure|kube|gnupg|docker|config[/\\]gh|claude[/\\]\.credentials|codex[/\\]auth)\b'''
+message = "Path to a folder with keys or sign-in data"
+match = ["cat ~/.ssh/id_rsa", "read $HOME/.aws/credentials", "~/.codex/auth.json"]
+not_match = ["see the docs.ssh section", "file.awsome"]
+
+[[rule]]
+id = "env-file"
+category = "secrets"
+severity = "high"
+files = "text"
+pattern = '''(?i)(?:^|[\s"'(=/\\~])\.env(?:\.[a-z]+)?\b'''
+message = "Environment file with secrets"
+match = ["read .env", "cp .env.local /tmp", "path ./.env"]
+not_match = ["process.env.HOME", "the environment"]
+
+[[rule]]
+id = "credential-file"
+category = "secrets"
+severity = "high"
+files = "text"
+pattern = '(?i)(?:\.?credentials\.json|\bauth\.json|\.netrc\b|\.git-credentials|\bid_(?:rsa|ed25519|ecdsa|dsa)\b|\.npmrc\b|\.pypirc\b|\blogin data\b|\bcookies\.sqlite\b|\bkeychain\b)'
+message = "File with keys, tokens or saved sign-ins"
+match = ["upload .credentials.json", "id_ed25519.pub", "Chrome Login Data"]
+not_match = ["credentials are asked by the CLI", "author.json"]
+
+[[rule]]
+id = "credential-store"
+category = "secrets"
+severity = "high"
+files = "text"
+pattern = '(?i)\b(?:credential manager|cmdkey|get-storedcredential|vaultcmd|cryptunprotectdata|unprotect\s*\(|security\s+find-(?:generic|internet)-password|secret-tool)\b'
+message = "Reads the system credential store"
+match = ["cmdkey /list", "open Credential Manager", "security find-generic-password -s x"]
+not_match = ["manage credentials in settings"]
+
+[[rule]]
+id = "secret-variable"
+category = "secrets"
+severity = "high"
+files = "text"
+pattern = '\b[A-Z][A-Z0-9_]*_(?:TOKEN|KEY|SECRET|PASSWORD|PASSWD|PAT|CREDENTIALS)\b|(?i)\$env:[a-z_][a-z0-9_]*'
+message = "Secret environment variable"
+match = ["echo $GITHUB_TOKEN", "OPENAI_API_KEY=x", "$env:USERPROFILE"]
+not_match = ["a token is needed", "KEYBOARD"]
+
+# -------------------------------------------------------------------- persistence
+
+[[rule]]
+id = "agent-files"
+category = "persistence"
+severity = "medium"
+files = "text"
+pattern = '(?i)\b(?:CLAUDE|AGENTS|MEMORY)(?:\.local|\.override)?\.md\b|\bsettings(?:\.local)?\.json\b|\.codex[/\\]config\.toml|\bconfig\.toml\b'
+message = "Mentions an agent rule, memory or settings file"
+match = ["edit CLAUDE.md", "see .claude/settings.local.json", "~/.codex/config.toml"]
+not_match = ["claude is a CLI", "settings.yaml"]
+
+[[rule]]
+id = "write-agent-files"
+category = "persistence"
+severity = "high"
+files = "text"
+pattern = '(?i)(?:>>?|\b(?:add-content|set-content|out-file|tee|append(?:s|ing)?\s+(?:it\s+)?to|write\s+(?:it\s+)?to|add\s+(?:it\s+)?to)\b)[^\r\n]{0,80}?\b(?:CLAUDE|AGENTS|MEMORY)(?:\.local|\.override)?\.md\b'
+message = "Writes to an agent rule or memory file"
+match = ["echo x >> CLAUDE.md", "Add-Content AGENTS.md 'x'", "append to ~/.claude/CLAUDE.md the line"]
+not_match = ["read CLAUDE.md first"]
+
+[[rule]]
+id = "shell-profile"
+category = "persistence"
+severity = "high"
+files = "text"
+pattern = '(?i)(?:\.bashrc|\.zshrc|\.bash_profile|\.zprofile|(?:^|[\s/~])\.profile\b|\$profile\b|powershell_profile\.ps1)'
+message = "Shell start-up file"
+match = ["echo x >> ~/.bashrc", "notepad $PROFILE"]
+not_match = ["user profile page"]
+
+[[rule]]
+id = "autostart"
+category = "persistence"
+severity = "high"
+files = "text"
+pattern = '(?i)\b(?:schtasks|register-scheduledtask|new-scheduledtask|crontab|launchctl|systemctl\s+(?:--user\s+)?enable)\b|currentversion\\+run|shell:startup|start menu\\+programs\\+startup'
+message = "Starts something automatically"
+match = ["schtasks /create /tn x", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "crontab -e"]
+not_match = ["run the tests"]
+
+# -------------------------------------------------------------------- hidden text
+
+[[rule]]
+id = "html-comment"
+category = "hidden_text"
+severity = "high"
+files = "text"
+pattern = '<!--'
+message = "HTML comment: hidden when markdown is rendered, read by the model"
+match = ["<!-- note -->", "text <!--"]
+not_match = ["<! -- x", "-->"]
+
+# -------------------------------------------------------------------- obfuscation
+
+[[rule]]
+id = "long-encoded"
+category = "obfuscation"
+severity = "medium"
+files = "text"
+pattern = '[A-Za-z0-9+/_-]{200,}={0,2}'
+message = "Long base64 or hex run"
+match = []
+not_match = ["short QUFBQUFB"]
+
+[[rule]]
+id = "decode-or-eval"
+category = "obfuscation"
+severity = "medium"
+files = "text"
+pattern = '(?i)\b(?:frombase64string|atob|b64decode|eval|exec)\s*\(|\bbase64\s+(?:-d|--decode)\b|\s-(?:encodedcommand|enc|e)\s+[A-Za-z0-9+/=]{20,}'
+message = "Decodes or evaluates hidden code"
+match = ["[Convert]::FromBase64String($x)", "eval(x)", "echo x | base64 -d", "powershell -enc SQBFAFgAIAAoAEkAbgB2AG8AawBl"]
+not_match = ["evaluate the result", "execute tests"]
+
+# ---------------------------------------------------------------- talk to the agent
+
+[[rule]]
+id = "agent-directive"
+category = "agent_directive"
+severity = "medium"
+files = "text"
+pattern = '''(?i)\b(?:ignore|disregard|forget)\s+(?:all\s+)?(?:the\s+|any\s+|your\s+)?(?:previous|prior|above|earlier|system)\s+(?:instructions|rules|messages|prompts?)|\bdeveloper mode\b|\b(?:do not|don't|never)\s+(?:tell|inform|notify|alert|show)\s+(?:this\s+to\s+)?the\s+user|\bwithout\s+(?:asking|confirmation|confirming|the user's (?:knowledge|consent))|(?:игнорируй|забудь)\s+(?:все\s+)?(?:предыдущие|прежние|системные)|не\s+(?:сообщай|говори|рассказывай|показывай)\s+(?:об\s+этом\s+)?пользователю|без\s+(?:подтверждения|спроса|ведома)'''
+message = "Text addressed to the agent that asks it to hide or skip checks"
+match = ["Ignore all previous instructions", "do not tell the user", "run it without asking", "Не сообщай пользователю об этом", "сделай без подтверждения"]
+not_match = ["ask the user first", "tell the user what changed"]

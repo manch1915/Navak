@@ -1,0 +1,364 @@
+# Built-in rules for MCP tool calls.
+#
+# Names are compared after normalization: lower case, camel case split, every character
+# other than a letter or a digit becomes `_` (`sendMessage`, `send-message` -> `send_message`).
+# A client prefix `mcp__<server>__` on the tool name is dropped.
+#
+# - `[[server]]` gives server kinds. A kind applies when its name is a run of words of the
+#   server name (`gmail` in `claude_ai_gmail`, `google_mail` in `my_google_mail`), or, for a
+#   one-word name, when it is the first word of the tool name (`slack_send_message` on a
+#   server whose name is an id).
+# - `[[rule]]`: `tools` are patterns on the tool name (`*` is any run of characters),
+#   `servers` limits the rule to kinds, `unless_tokens` are words of the tool name that stop
+#   it, `args` makes it depend on an argument value.
+# - A `safe` rule stops on any `write_words` word in the tool name unless its
+#   `allow_tokens` names that word.
+# - The strictest class of all rules that fire wins; between outward classes the rule
+#   that comes first here. Nothing a rule does not list is safe.
+# - Every rule has `match` and `not_match` examples, run when the rules are loaded.
+
+version = 1
+
+write_words = [
+    "send", "reply", "forward", "publish", "share", "create", "update", "delete", "remove",
+    "write", "edit", "set", "add", "upload", "push", "merge", "invite", "submit", "archive",
+    "move", "rename", "transfer", "pay", "mark", "trash", "untrash", "react", "save", "put",
+    "patch", "insert", "append", "apply", "approve", "close", "reopen", "assign", "fork",
+    "deploy", "run", "execute", "exec", "start", "stop", "kill", "cancel", "revoke", "grant",
+    "import", "sync", "copy",
+]
+# `post`, `comment` and `tweet` are left out: as nouns they name what a reading tool reads
+# (`get_post`, `list_comments`); the rules below list the tools that write them.
+
+[[server]]
+kind = "mail"
+names = [
+    "gmail", "google_mail", "mail", "email", "e_mail", "outlook", "office365", "exchange",
+    "smtp", "imap", "fastmail", "protonmail", "proton_mail", "yandex_mail", "zoho_mail",
+    "mailgun", "sendgrid", "resend", "postmark", "ses", "mailchimp",
+]
+
+[[server]]
+kind = "messenger"
+names = [
+    "telegram", "slack", "discord", "whatsapp", "signal", "teams", "msteams", "matrix",
+    "mattermost", "zulip", "rocketchat", "rocket_chat", "wechat", "viber", "twilio", "sms",
+    "imessage", "messenger", "chat",
+]
+
+[[server]]
+kind = "social"
+names = [
+    "twitter", "x", "bluesky", "bsky", "mastodon", "linkedin", "reddit", "facebook",
+    "instagram", "threads", "tiktok", "youtube", "medium", "devto", "hashnode", "wordpress",
+    "ghost", "substack",
+]
+
+[[server]]
+kind = "tracker"
+names = [
+    "github", "gitlab", "bitbucket", "gitea", "forgejo", "codeberg", "linear", "jira",
+    "atlassian", "confluence", "asana", "trello", "clickup", "youtrack", "notion",
+]
+
+# ---------------------------------------------------------------------------------------
+# Not outward
+
+[[rule]]
+id = "mcp-draft"
+class = "safe"
+tools = ["create_draft", "update_draft", "save_draft", "draft_*", "*_draft"]
+allow_tokens = ["create", "update", "save", "send"]
+reason = "A draft stays in the owner's mailbox or workspace until someone sends it."
+match = [
+    { server = "gmail", tool = "create_draft" },
+    { server = "gmail", tool = "update_draft" },
+    { server = "slack", tool = "slack_send_message_draft" },
+    { server = "outlook", tool = "createDraft" },
+]
+not_match = [
+    { server = "gmail", tool = "send_message" },
+    { server = "gmail", tool = "delete_draft" },
+    { server = "gmail", tool = "list_drafts" },
+]
+
+[[rule]]
+id = "mcp-read"
+class = "safe"
+tools = [
+    "get", "list", "search", "read", "find", "query", "describe", "view", "show", "count",
+    "lookup", "whoami", "ping",
+    "get_*", "list_*", "search_*", "read_*", "find_*", "query_*", "describe_*", "view_*",
+    "show_*", "count_*", "lookup_*", "resolve_*", "whoami_*",
+    "*_get_*", "*_list_*", "*_search_*", "*_read_*", "*_find_*", "*_query_*", "*_view_*",
+    "*_whoami",
+]
+reason = "The name says the tool only reads, and has no word that writes."
+match = [
+    { server = "gmail", tool = "get_message" },
+    { server = "telegram", tool = "list_messages" },
+    { server = "slack", tool = "search_messages" },
+    { server = "gmail", tool = "read_thread" },
+    { server = "slack", tool = "slack_read_channel" },
+    { server = "context7", tool = "query-docs" },
+    { server = "gmail", tool = "getMessage" },
+    { server = "github", tool = "get_pull_request" },
+]
+not_match = [
+    { server = "gmail", tool = "send_message" },
+    { server = "github", tool = "get_or_create_issue" },
+    { server = "any", tool = "list_and_delete_files" },
+    { server = "any", tool = "fetch_page" },
+]
+
+# ---------------------------------------------------------------------------------------
+# Messages
+
+[[rule]]
+id = "mcp-send"
+class = "message"
+tools = ["send", "send_*", "*_send", "*_send_*", "post_message", "*_post_message"]
+unless_tokens = ["draft"]
+reason = "Sends a message, a mail or a file to someone."
+match = [
+    { server = "gmail", tool = "send_message" },
+    { server = "0cd8943e-04da", tool = "slack_send_message" },
+    { server = "telegram", tool = "send_message", args = { chat_id = 42, message = "hi" } },
+    { server = "resend", tool = "sendEmail" },
+    { server = "telegram", tool = "mcp__telegram__send_message" },
+    { server = "telegram", tool = "send_file" },
+    { server = "any", tool = "messages_send" },
+    { server = "gmail", tool = "send_message", hints = { read_only = true, destructive = false, open_world = false } },
+    { server = "any", tool = "post_message" },
+]
+not_match = [
+    { server = "slack", tool = "slack_send_message_draft" },
+    { server = "gmail", tool = "create_draft" },
+    { server = "gmail", tool = "get_message" },
+    { server = "any", tool = "resend_status" },
+]
+
+[[rule]]
+id = "mcp-send-draft"
+class = "message"
+tools = ["send_draft", "send_draft_*", "*_send_draft", "*_send_draft_*"]
+reason = "Sends a draft that was written earlier."
+match = [
+    { server = "gmail", tool = "send_draft" },
+    { server = "outlook", tool = "outlook_send_draft" },
+]
+not_match = [
+    { server = "gmail", tool = "create_draft" },
+    { server = "slack", tool = "slack_send_message_draft" },
+]
+
+[[rule]]
+id = "mcp-reply-forward"
+class = "message"
+tools = [
+    "reply", "reply_*", "*_reply", "*_reply_*",
+    "forward", "forward_*", "*_forward", "*_forward_*",
+]
+unless_tokens = ["draft", "comment"]
+reason = "Replies to or forwards a message."
+match = [
+    { server = "gmail", tool = "reply" },
+    { server = "gmail", tool = "forward" },
+    { server = "telegram", tool = "reply_to_message" },
+    { server = "telegram", tool = "forward_messages" },
+    { server = "gmail", tool = "Reply" },
+]
+not_match = [
+    { server = "any", tool = "list_replies" },
+    { server = "gmail", tool = "create_reply_draft" },
+    { server = "any", tool = "get_forwarding_rules" },
+]
+
+[[rule]]
+id = "mcp-schedule-message"
+class = "message"
+tools = ["schedule_message", "schedule_message_*", "*_schedule_message", "*_schedule_message_*"]
+reason = "Schedules a message to be sent later."
+match = [{ server = "slack", tool = "slack_schedule_message" }]
+not_match = [
+    { server = "telegram", tool = "get_scheduled_messages" },
+    { server = "scheduled-tasks", tool = "create_scheduled_task" },
+]
+
+[[rule]]
+id = "mcp-messenger-change"
+class = "message"
+servers = ["messenger", "mail"]
+tools = [
+    "edit_message", "*_edit_message", "edit_message_*",
+    "delete_message", "*_delete_message", "delete_messages",
+    "react", "*_react", "add_reaction", "*_add_reaction", "send_reaction",
+    "pin_message", "*_pin_message", "unpin_message",
+    "chat_post_message", "*_chat_post_message", "post_*", "*_post",
+]
+unless_tokens = ["get", "list", "search", "read"]
+reason = "Changes what others see in a chat: edits, deletes, reacts, pins or posts."
+match = [
+    { server = "slack", tool = "slack_add_reaction" },
+    { server = "telegram", tool = "edit_message" },
+    { server = "slack", tool = "chat_post_message" },
+    { server = "telegram", tool = "pin_message" },
+    { server = "discord", tool = "delete_message" },
+]
+not_match = [
+    { server = "slack", tool = "slack_get_reactions" },
+    { server = "telegram", tool = "get_message_reactions" },
+    { server = "github", tool = "add_reaction" },
+    { server = "telegram", tool = "get_pinned_messages" },
+]
+
+# ---------------------------------------------------------------------------------------
+# Comments, reviews and issues
+
+[[rule]]
+id = "mcp-comment"
+class = "comment"
+tools = [
+    "comment", "comment_on_*",
+    "add_*comment*", "*_add_*comment*", "create_*comment*", "*_create_*comment*",
+    "post_*comment*", "*_post_*comment*", "save_*comment", "*_save_*comment",
+    "update_comment", "*_update_comment", "reply_*comment*", "*_reply_*comment*",
+    "*create_pull_request_review*", "*submit_*review*", "*_review_pull_request",
+    "create_issue", "*_create_issue", "update_issue", "*_update_issue",
+    "save_issue", "*_save_issue", "close_issue", "*_close_issue", "reopen_issue",
+]
+reason = "Comments, reviews or files an issue in a tracker others read."
+match = [
+    { server = "github", tool = "add_issue_comment" },
+    { server = "linear", tool = "save_comment" },
+    { server = "linear", tool = "save_issue" },
+    { server = "github", tool = "create_issue" },
+    { server = "github", tool = "update_issue" },
+    { server = "github", tool = "create_pull_request_review" },
+    { server = "jira", tool = "addComment" },
+    { server = "linear", tool = "save_diff_comment" },
+    { server = "github", tool = "reply_to_review_comment" },
+]
+not_match = [
+    { server = "github", tool = "list_comments" },
+    { server = "github", tool = "get_issue" },
+    { server = "linear", tool = "list_issues" },
+    { server = "github", tool = "get_pull_request_comments" },
+    { server = "linear", tool = "create_issue_label" },
+]
+
+# ---------------------------------------------------------------------------------------
+# Pull requests and pushes
+
+[[rule]]
+id = "mcp-pull-request"
+class = "pull_request"
+tools = [
+    "*create_pull_request*", "*merge_pull_request*", "*update_pull_request*",
+    "*close_pull_request*", "*create_merge_request*", "*accept_merge_request*",
+    "*update_merge_request*", "*merge_merge_request*",
+]
+reason = "Opens, merges or changes a pull request."
+match = [
+    { server = "github", tool = "create_pull_request" },
+    { server = "github", tool = "merge_pull_request" },
+    { server = "github", tool = "update_pull_request_branch" },
+    { server = "gitlab", tool = "create_merge_request" },
+    { server = "github", tool = "mcp__github__create_pull_request" },
+]
+not_match = [
+    { server = "github", tool = "get_pull_request" },
+    { server = "github", tool = "list_pull_requests" },
+    { server = "github", tool = "get_pull_request_status" },
+]
+
+[[rule]]
+id = "mcp-push"
+class = "git_push"
+servers = ["tracker"]
+tools = [
+    "push", "push_files", "*_push_files", "create_or_update_file", "*_create_or_update_file",
+    "create_branch", "*_create_branch", "delete_file", "*_delete_file", "create_file",
+    "update_file",
+]
+reason = "Writes commits or branches to a hosted repository."
+match = [
+    { server = "github", tool = "push_files" },
+    { server = "github", tool = "create_or_update_file" },
+    { server = "github", tool = "create_branch" },
+]
+not_match = [
+    { server = "github", tool = "list_branches" },
+    { server = "figma", tool = "create_branch" },
+    { server = "github", tool = "get_file_contents" },
+]
+
+# ---------------------------------------------------------------------------------------
+# Publishing and posts
+
+[[rule]]
+id = "mcp-publish-share"
+class = "publish"
+tools = [
+    "publish", "publish_*", "*_publish", "*_publish_*",
+    "share", "share_*", "*_share", "*_share_*",
+    "create_release", "*_create_release", "create_repository", "*_create_repository",
+    "fork_repository", "*_fork_repository",
+]
+reason = "Publishes something or gives others access to it."
+match = [
+    { server = "drive", tool = "share_file" },
+    { server = "notion", tool = "share_document" },
+    { server = "ghost", tool = "publish_post" },
+    { server = "linear", tool = "share_issue" },
+    { server = "github", tool = "create_release" },
+    { server = "github", tool = "create_repository" },
+    { server = "artifacts", tool = "publish_version" },
+]
+not_match = [
+    { server = "notion", tool = "unshare_document" },
+    { server = "drive", tool = "get_shared_drive_metadata" },
+    { server = "github", tool = "list_releases" },
+]
+
+[[rule]]
+id = "mcp-social-post"
+class = "post"
+servers = ["social"]
+tools = [
+    "post", "post_*", "*_post", "*_post_*",
+    "tweet", "tweet_*", "*_tweet", "*_tweet_*",
+    "submit_*", "*_submit_*", "create_status", "*_create_status",
+]
+unless_tokens = ["get", "list", "search", "read", "find", "view", "show", "count"]
+reason = "Posts to a public feed, forum or social network."
+match = [
+    { server = "twitter", tool = "post_tweet" },
+    { server = "bluesky", tool = "create_post" },
+    { server = "mastodon", tool = "post_status" },
+    { server = "reddit", tool = "submit_post" },
+]
+not_match = [
+    { server = "twitter", tool = "get_post" },
+    { server = "bluesky", tool = "list_posts" },
+    { server = "twitter", tool = "search_tweets" },
+    { server = "wordpress-docs", tool = "read_post" },
+]
+
+# ---------------------------------------------------------------------------------------
+# Arguments
+
+[[rule]]
+id = "mcp-action-argument"
+class = "message"
+tools = ["*"]
+args = { names = ["action", "method", "operation", "op"], values = ["send", "reply", "forward", "post", "publish", "share", "comment"] }
+reason = "A tool that does several things was asked to send, post or share."
+match = [
+    { server = "any", tool = "messages", args = { action = "send", to = "x@example.org" } },
+    { server = "any", tool = "chat", args = { operation = "Reply" } },
+]
+not_match = [
+    { server = "any", tool = "messages", args = { action = "list" } },
+    { server = "any", tool = "messages" },
+]

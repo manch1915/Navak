@@ -1,0 +1,74 @@
+[package]
+name = "navak-app"
+description = "Desktop window of Navak"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = "0.22.1"
+fastrand = "2.5.0"
+gpui-kit = { version = "=0.12.0", default-features = false, features = ["gpui-pre", "component", "assets"] }
+ignore = "0.4.35"
+jiff = "1.0.3"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+jpeg-decoder = { version = "0.3.2", default-features = false }
+notify = { version = "9.0.0", default-features = false }
+nucleo-matcher = "0.3.1"
+png = "0.18.1"
+raw-window-handle = "0.6.2"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider"] }
+serde_json = "1.0.154"
+similar = { version = "2.7.0", features = ["unicode"] }
+navak-core.workspace = true
+navak-ipc.workspace = true
+navak-artifacts = { version = "0.1.1", path = "../navak-artifacts" }
+navak-plugins = { path = "../navak-plugins" }
+navak-remote = { path = "../navak-remote" }
+navak-redact = { path = "../navak-redact" }
+navak-schedule = { path = "../navak-schedule" }
+navak-update = { path = "../navak-update" }
+navak-voice = { path = "../navak-voice" }
+navak-win.workspace = true
+syntect = { version = "5.3.0", default-features = false, features = ["parsing", "default-syntaxes", "regex-fancy"] }
+sys-locale = "0.3.2"
+thiserror = "2.0.21"
+tempfile = "3.27.0"
+tokio = { version = "1.54.1", features = ["rt", "sync", "time", "macros"] }
+tracing = "0.1.44"
+unicode-segmentation = "1.13.3"
+unicode-width = "0.2.3"
+toml = "1.2.3"
+
+[features]
+# For the installer's smoke test only: trusts the throwaway update key given at
+# build time in NAVAK_UPDATE_TEST_PUBKEY and lets updates come over plain HTTP
+# from 127.0.0.1. Off by default; `just dist` never turns it on.
+update-test-key = []
+
+[[bin]]
+name = "navak-app"
+path = "src/main.rs"
+
+# Development tool: every token and component on pages (`just gallery`).
+# A separate executable, so none of it reaches the window's.
+[[bin]]
+name = "navak-gallery"
+path = "src/bin/navak-gallery/main.rs"
+
+[dev-dependencies]
+# Headless windows for tests that press real keys through GPUI's dispatch.
+gpui-kit = { version = "=0.12.0", default-features = false, features = ["gpui-pre", "component", "assets", "test-support"] }
+navak-core.workspace = true
+navak-notify.workspace = true
+navak-update = { path = "../navak-update", features = ["testing"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "time", "sync", "net", "io-util"] }
+
+[build-dependencies]
+embed-resource = "3.0.12"

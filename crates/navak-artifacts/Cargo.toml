@@ -1,0 +1,28 @@
+[package]
+name = "navak-artifacts"
+description = "Versioned artifact store (HTML pages, Markdown documents, Mermaid diagrams): content-addressed versions, diffs, sandboxed display pages, export and publish requests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+gif = "0.14.2"
+png = "0.18.1"
+pulldown-cmark = { version = "0.13.4", default-features = false, features = ["html"] }
+rusqlite = { version = "0.43.0", features = ["bundled", "fallible_uint"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.10.9"
+similar = "2.7.0"
+tempfile = "3.27.0"
+thiserror = "2.0.21"
+url = "2.5.9"
+
+[target.'cfg(windows)'.dependencies]
+navak-win.workspace = true

@@ -1,0 +1,36 @@
+;; A small canonical ABI guest for the checked-in WIT. Each test gets a fresh instance.
+(module
+  (import "navak:plugin/host@0.1.0" "storage-get" (func $get (param i32 i32 i32)))
+  (import "navak:plugin/host@0.1.0" "storage-set" (func $set (param i32 i32 i32 i32 i32)))
+  (import "navak:plugin/host@0.1.0" "log" (func $log (param i32 i32 i32)))
+  (memory (export "memory") 1)
+  (global $heap (mut i32) (i32.const 1024))
+  (global $did_write (mut i32) (i32.const 0))
+  (func (export "cabi_realloc") (param i32 i32 i32 i32) (result i32)
+    (local $ptr i32)
+    (local.set $ptr (i32.and (i32.add (global.get $heap) (i32.const 15)) (i32.const -16)))
+    (global.set $heap (i32.add (local.get $ptr) (local.get 3)))
+    (local.get $ptr))
+  ;; ok([command { id: "check", title: "Check", keybinding: none }]).
+  (func (export "activate") (result i32) (i32.const 128))
+  (data (i32.const 132) "\90\00\00\00\01\00\00\00")
+  (data (i32.const 144) "\c8\00\00\00\05\00\00\00\cd\00\00\00\05\00\00\00")
+  (data (i32.const 200) "checkCheck")
+  (func (export "run-command") (param i32 i32 i32 i32) (result i32)
+    ;; test command body
+    (call $set (i32.const 96) (i32.const 2) (i32.const 96) (i32.const 2) (i32.const 112))
+    (if (i32.ne (i32.load8_u (i32.const 112)) (i32.const 1)) (then unreachable))
+    (if (i32.ne (i32.load8_u (i32.const 116)) (i32.const 0)) (then unreachable))
+    (call $get (i32.const 96) (i32.const 2) (i32.const 112))
+    ;; Inspect WIT result::err(host-error::denied).
+    (if (i32.ne (i32.load8_u (i32.const 112)) (i32.const 1)) (then unreachable))
+    (if (i32.ne (i32.load8_u (i32.const 116)) (i32.const 0)) (then unreachable))
+    (i32.const 0))
+  ;; result::ok(panel) with one text node and no children.
+  (func (export "render-panel") (param i32 i32 i32 i32) (result i32) (i32.const 16))
+  (data (i32.const 20) "\28\00\00\00\01\00\00\00")
+  (data (i32.const 44) "\60\00\00\00\02\00\00\00")
+  (data (i32.const 96) "hi")
+  (func (export "on-action") (param i32 i32 i32 i32 i32 i32 i32 i32) (result i32) (i32.const 0))
+  (func (export "render-tool-card") (param i32 i32 i32 i32 i32 i32 i32 i32 i32) (result i32) (i32.const 0))
+)

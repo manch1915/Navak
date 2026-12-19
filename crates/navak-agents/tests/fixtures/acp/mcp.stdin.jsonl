@@ -1,0 +1,4 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false},"clientInfo":{"name":"navak","title":"Navak","version":"0.1.0"}}}
+{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"<HOME>\\AppData\\Local\\Temp\\navak-acp-u_fu1s98\\ws","mcpServers":[{"type":"http","name":"navak","url":"http://127.0.0.1:51804/mcp","headers":[{"name":"Authorization","value":"Bearer <KEY>"}]}]}}
+{"jsonrpc":"2.0","id":3,"method":"session/set_config_option","params":{"sessionId":"ses_fixture_48623e38ad79","configId":"model","value":"opencode/deepseek-v4.1-flash-free"}}
+{"jsonrpc":"2.0","id":4,"method":"session/prompt","params":{"sessionId":"ses_fixture_48623e38ad79","prompt":[{"type":"text","text":"Call the ping tool of the navak MCP server once and reply with what it returned."}]}}

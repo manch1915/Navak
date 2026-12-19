@@ -1,0 +1,250 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'feat/**', 'fix/**']
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  check:
+    name: fmt, clippy, test
+    runs-on: windows-latest
+    timeout-minutes: 180
+    env:
+      CARGO_INCREMENTAL: '0'
+      NAVAK_TEST_OFFSCREEN: '1'
+      NAVAK_TEST_TERMINAL_NO_PROFILE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Build the executables used by integration tests
+        run: cargo build --workspace --bins --examples --locked
+      - name: Test
+        run: cargo test --workspace --locked
+      - name: Test the actual notification area on the disposable Windows runner
+        run: cargo test --locked -p navak-engine --test tray -- --include-ignored --test-threads=1
+      - name: Verify the real desktop worker idle timeout
+        run: cargo test --locked -p navak-cli --test desktop_stdio worker_exits_after_idle_and_the_same_open_stream_starts_another -- --exact --ignored --test-threads=1
+
+  terminal-throughput:
+    name: terminal throughput (${{ matrix.profile }})
+    runs-on: windows-2022
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [debug, release]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: terminal-throughput-${{ matrix.profile }}
+      - name: Verify both 50 MB throughput budgets on an otherwise idle runner
+        shell: pwsh
+        run: ./scripts/check-conpty-throughput.ps1 -Profile ${{ matrix.profile }}
+
+  browser-extensions:
+    name: browser extension packages and protocol
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/check-browser-extension.mjs
+      - run: node scripts/test-browser-protocol.mjs
+
+  hello-plugin:
+    name: build, sign and run the Hello plugin
+    runs-on: windows-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install the component target
+        run: rustup target add wasm32-wasip2
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: hello-component-runtime
+      - name: Test the example on the host
+        run: cargo test --manifest-path examples/plugins/hello/Cargo.toml --locked --lib
+      - name: Build the component
+        run: cargo build --manifest-path examples/plugins/hello/Cargo.toml --locked --release --target wasm32-wasip2 --target-dir target/hello
+      - name: Build the matching window, console, engine and plugin host
+        run: cargo build --locked -p navak-app --bin navak-app -p navak-cli --bin navak -p navak-engine --bin navak-engine -p navak-plugins --bin navak-plugin-host --features navak-plugins/wasmtime-runtime
+      - name: Prepare the engine test executable and its sibling plugin host
+        shell: pwsh
+        run: |
+          $messages = cargo test --locked -p navak-engine --lib --no-run --message-format=json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $executables = @($messages | ForEach-Object { $_ | ConvertFrom-Json } |
+            Where-Object { $_.reason -eq 'compiler-artifact' -and $_.target.name -eq 'navak_engine' -and
+              $_.target.kind -contains 'lib' -and $_.profile.test -and $_.executable } |
+            ForEach-Object { $_.executable })
+          if ($executables.Count -ne 1) { throw 'Expected one navak-engine library test executable' }
+          $fixtureDir = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString()))
+          Copy-Item -LiteralPath target/debug/navak-plugin-host.exe -Destination $fixtureDir.FullName
+          $engineTest = Join-Path $fixtureDir.FullName 'navak-engine-test.exe'
+          Copy-Item -LiteralPath $executables[0] -Destination $engineTest
+          Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8 -Value "NAVAK_ENGINE_TEST_EXE=$engineTest"
+      - name: Build the Codex fixture for installed session commands
+        run: cargo build --locked -p navak-sessions --example fake_codex
+      - name: Test the sandbox, install the signed component and render its panel
+        env:
+          NAVAK_HELLO_WASM: ${{ github.workspace }}/target/hello/wasm32-wasip2/release/plugin.wasm
+          NAVAK_PALETTE_TEST_BIN: ${{ github.workspace }}/target/debug
+          NAVAK_PLUGIN_FEED_BIN: ${{ github.workspace }}/target/debug
+          NAVAK_TEST_OFFSCREEN: '1'
+        run: cargo test --locked -p navak-plugins --features wasmtime-fixtures,installed-storage --lib --test host_process -- --include-ignored --test-threads=1
+
+      - name: Build the engine test fixture
+        run: cargo build --locked -p navak-engine --example fake_agent
+      - name: Install and confirm the built component through the engine and console
+        env:
+          NAVAK_HELLO_WASM: ${{ github.workspace }}/target/hello/wasm32-wasip2/release/plugin.wasm
+        run: cargo test --locked -p navak-engine --test it plugins::the_console_installs_and_confirms_the_reviewed_hello_after_restart -- --exact --ignored
+
+  linux-core:
+    name: Linux core and user service
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash scripts/verify-linux-service.sh
+      - run: cargo +stable check --locked -p navak-core -p navak-ipc -p navak-store --lib
+      - run: cargo +stable test --locked -p navak-core --lib
+      - run: cargo +stable test --locked -p navak-cli --bin navak
+      - run: cargo +stable build --locked -p navak-cli --bin navak -p navak-engine --bin navak-engine
+      - name: Test foreground engine status in a private home
+        run: python3 scripts/verify-unix-foreground.py target/debug
+      - name: Test the Linux service and its installed console
+        env:
+          NAVAK_TEST_CLI: ${{ github.workspace }}/target/debug/navak
+        run: |
+          cargo +stable test --locked -p navak-engine --tests -- --test-threads=1
+          cargo +stable test --locked -p navak-engine --test linux_endpoint console_reports_paths_and_foreground_status_without_starting_an_engine -- --exact --ignored --test-threads=1
+      - name: Test the paged project catalog and its IPC contract
+        run: |
+          cargo +stable test --locked -p navak-store --lib catalog::tests::project_pages_keep_raw_names_and_the_first_upper_id -- --exact
+          cargo +stable test --locked -p navak-ipc --test it wire::the_project_page_wire_is_only_available_on_linux -- --exact
+
+      - name: Build the Linux session fixture
+        run: cargo +stable build --locked -p navak-sessions --example fake_codex
+      - name: Test the Linux process group lifecycle
+        run: cargo +stable test --locked -p navak-sessions --test linux_lifecycle owned_group_lifecycle -- --exact
+      - name: Install Linux integration test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y desktop-file-utils dex tini
+      - name: Test recovery after the session manager exits unexpectedly
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sh ${{ github.workspace }}/scripts/verify-linux-owner-exit.sh ${{ github.workspace }}/target/debug/examples/fake_codex
+        run: cargo +stable test --locked -p navak-sessions --test linux_lifecycle foreground_owner_exit -- --exact --ignored
+      - name: Verify graphical session autostart
+        run: sh scripts/verify-linux-autostart.sh target/debug
+
+  macos-core:
+    name: macOS foreground engine and LaunchAgent
+    runs-on: macos-14
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the matching console and engine
+        run: cargo +stable build --locked -p navak-cli --bin navak -p navak-engine --bin navak-engine
+      - name: Test the engine, console and LaunchAgent
+        run: |
+          cargo +stable test --locked -p navak-engine --bin navak-engine
+          cargo +stable test --locked -p navak-cli --bin navak --test macos_autostart
+      - name: Test the LaunchAgent command in a private home
+        run: python3 scripts/verify-unix-foreground.py target/debug
+      - name: Test release signing and macOS access permissions
+        run: cargo +stable test --locked -p navak-update --example release-key
+
+  deny:
+    name: licenses and advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Audit workspace dependencies
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          arguments: --locked --all-features
+      - name: Audit the packaged WebView2 helper
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: prototypes/browser/Cargo.toml
+          arguments: --locked --no-default-features --config deny.toml
+
+  site:
+    name: documentation and download page
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read
+    defaults:
+      run:
+        working-directory: site
+    env:
+      PUBLIC_LATEST_JSON_URL: ${{ vars.PUBLIC_LATEST_JSON_URL }}
+      PUBLIC_RELEASES_URL: ${{ vars.PUBLIC_RELEASES_URL }}
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the Pages URL for the configured release feed
+        id: pages
+        if: env.PUBLIC_LATEST_JSON_URL != ''
+        uses: actions/configure-pages@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Test preparation of the release manifest
+        working-directory: .
+        run: python3 scripts/test-prepare-update-manifest.py
+      - run: npm run check-download
+      - name: Build the site and check its download pages
+        env:
+          SITE_URL: ${{ steps.pages.outputs.origin || 'https://example.invalid' }}
+          SITE_BASE: ${{ steps.pages.outcome == 'success' && format('{0}/', steps.pages.outputs.base_path) || '/navak/' }}
+        run: |
+          npm run build
+          python3 scripts/check-links.py
+          if [ -n "$PUBLIC_LATEST_JSON_URL" ]; then node scripts/check-download.mjs --published; fi
