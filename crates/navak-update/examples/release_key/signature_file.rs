@@ -253,7 +253,7 @@ mod windows_tests {
         let inherited = saved_acl(&signature)?;
         publish(&Input::open(&input).unwrap(), &signature, None, b"second").unwrap();
         assert_eq!(saved_acl(&signature)?, inherited);
-        super::super::restrict_to_owner(&signature).unwrap();
+        navak_win::file_access::restrict_to_current_user(&signature).unwrap();
         let protected = saved_acl(&signature)?;
         assert_ne!(protected, inherited);
         publish(&Input::open(&input).unwrap(), &signature, None, b"third").unwrap();

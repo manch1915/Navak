@@ -6,24 +6,23 @@ if($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true
 $receipt=[ordered]@{state='unavailable';invoked=$false;persisted=$false;treeClosed=$false}
 $bench=$null
 try {
-  $fx=Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319'
-  $helper=Join-Path $Output 'start-control.exe'
-  $refs=@('UIAutomationClient.dll','UIAutomationTypes.dll','WindowsBase.dll')|ForEach-Object {'/reference:'+[IO.Path]::GetFullPath("$fx/WPF/$_")}
-  & "$fx/csc.exe" /nologo /optimize+ /target:winexe "/out:$helper" @refs (Join-Path $PSScriptRoot 'StartOnPrivateDesktop.cs')
-  if($LASTEXITCODE){throw 'The UI Automation control did not compile.'}
   if(Test-Path $SettingsFile){throw 'Expected a fresh OpenCodexUI profile.'}
+  $portFile=Join-Path (Split-Path -Parent $SettingsFile) 'DevToolsActivePort'
+  if(Test-Path $portFile){throw 'Expected a fresh preparation endpoint.'}
   $bench=[DesktopBench]::new()
-  $bench.Launch($Executable,$ArgsText,$Working,$Block)
+  $bench.Launch($Executable,($ArgsText+' --remote-debugging-port=0 --remote-debugging-address=127.0.0.1 --force-renderer-accessibility'),$Working,$Block)
   $bench.Observe('OpenCodexUI',60000)
-  $info=[Diagnostics.ProcessStartInfo]::new($helper)
-  $info.UseShellExecute=$false; $info.CreateNoWindow=$true
-  $message=Join-Path $Output 'start-control.txt'
-  foreach($arg in @($bench.Window.ToInt64(),$bench.MainPid,'app',$message,$bench.PrivateDesktopName)){$info.ArgumentList.Add([string]$arg)}
-  $p=[Diagnostics.Process]::Start($info)
-  try {
-    if(!$p.WaitForExit(25000)){$p.Kill();$p.WaitForExit();throw 'No timely response from the isolated welcome control.'}
-    if($p.ExitCode -ne 0){throw "Start was unavailable in the validated window: $(Get-Content -Raw $message)"}
-  } finally {$p.Dispose()}
+  $clock=[Diagnostics.Stopwatch]::StartNew()
+  while(!(Test-Path $portFile) -and $clock.ElapsedMilliseconds -lt 10000){[Threading.Thread]::Sleep(100)}
+  $port=[int]@(Get-Content -LiteralPath $portFile)[0]
+  if($port -lt 1 -or $port -gt 65535){throw 'Invalid preparation port.'}
+  $listeners=@(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction Stop)
+  $ids=@($bench.Pids())
+  if(!$listeners.Count -or @($listeners|Where-Object {$_.OwningProcess -notin $ids -or $_.LocalAddress -notin '127.0.0.1','::1'}).Count){throw 'Preparation endpoint must be loopback-only and owned by this job.'}
+  $renderer=Join-Path (Split-Path -Parent $Executable) 'resources/app.asar/dist/renderer/index.html'
+  & node (Join-Path $PSScriptRoot 'start-opencodexui.mjs') $portFile $renderer
+  if($LASTEXITCODE){throw 'The local Chromium accessibility action did not complete.'}
+  $receipt.action='local-renderer-accessibility-start'
   $receipt.invoked=$true
   # The real handler asynchronously persists onboardingCompleted through settings.update.
   $timer=[Diagnostics.Stopwatch]::StartNew()

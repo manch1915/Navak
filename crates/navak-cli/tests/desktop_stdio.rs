@@ -2,6 +2,7 @@
 #![cfg(windows)]
 
 use anyhow::{Context as _, ensure};
+use navak_ipc::server::create_instance;
 use navak_win::pipe_peer::PeerProcess;
 use serde_json::{Value, json};
 use std::process::Stdio;
@@ -9,7 +10,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
-    net::windows::named_pipe::{NamedPipeServer, ServerOptions},
+    net::windows::named_pipe::NamedPipeServer,
     process::{ChildStdin, ChildStdout, Command},
     sync::mpsc,
     time::{sleep, timeout},
@@ -128,9 +129,7 @@ async fn scenario(idle: bool) -> anyhow::Result<()> {
         std::process::id(),
         NEXT_PIPE.fetch_add(1, Ordering::Relaxed)
     );
-    let first = ServerOptions::new()
-        .first_pipe_instance(true)
-        .create(&pipe)?;
+    let first = create_instance(&pipe, true)?;
     let (tx, mut events) = mpsc::channel(8);
     let name = pipe.clone();
     let fixture = tokio::spawn(async move {
@@ -139,7 +138,7 @@ async fn scenario(idle: bool) -> anyhow::Result<()> {
         let expected = if idle { 3 } else { 2 };
         for _ in 0..expected {
             listener.connect().await?;
-            let next = ServerOptions::new().create(&name)?;
+            let next = create_instance(&name, false)?;
             reply_to_peer(listener, &tx).await?;
             listener = next;
         }
@@ -233,15 +232,13 @@ async fn pending_consent(end: End) -> anyhow::Result<()> {
         std::process::id(),
         NEXT_PIPE.fetch_add(1, Ordering::Relaxed)
     );
-    let listener = ServerOptions::new()
-        .first_pipe_instance(true)
-        .create(&pipe)?;
+    let listener = create_instance(&pipe, true)?;
     let other = pipe.clone();
     let (ready, pending) = tokio::sync::oneshot::channel();
     let (resume, resumed) = tokio::sync::oneshot::channel();
     let fixture = tokio::spawn(async move {
         listener.connect().await?;
-        let next = ServerOptions::new().create(&other)?;
+        let next = create_instance(&other, false)?;
         let (tx, mut events) = mpsc::channel(2);
         reply_to_peer(listener, &tx).await?;
         let adapter = connected(&mut events).await?;

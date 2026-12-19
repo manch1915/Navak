@@ -216,7 +216,9 @@ async fn a_server_that_keeps_exiting_should_still_stop_when_idle() {
             ("FAKE_MCP_EXIT_GATE", exit_gate.to_str().unwrap()),
         ],
     );
-    spec.idle_stop_seconds = 1;
+    // Allow the supervisor to complete a restart before testing the idle deadline.
+    let restart_budget = Duration::from_secs(4);
+    spec.idle_stop_seconds = restart_budget.as_secs() + 2;
     let mut options = test_options(dir.path());
     // Every run counts as healthy, so the failure count never reaches the limit.
     options.supervision.healthy_after = Duration::from_millis(200);
@@ -225,8 +227,13 @@ async fn a_server_that_keeps_exiting_should_still_stop_when_idle() {
     assert_eq!(call(&client, "echo", json!({"text": "once"})).await, "once");
 
     // Let the first handshake and call finish, then keep the exit timer active across restarts.
+    let first_pid = status(&gateway, "exits").pid.unwrap();
     std::fs::write(&exit_gate, b"").unwrap();
-    wait_for("the idle stop", Duration::from_secs(6), || {
+    wait_for("a successful supervised restart", restart_budget, || {
+        status(&gateway, "exits").restarts >= 1
+    })
+    .await;
+    wait_for("the idle stop", Duration::from_secs(10), || {
         status(&gateway, "exits").state == ServerState::Stopped
     })
     .await;
@@ -234,6 +241,7 @@ async fn a_server_that_keeps_exiting_should_still_stop_when_idle() {
     assert!(stopped_after >= 2, "the idle stop must follow a restart");
     tokio::time::sleep(Duration::from_millis(1500)).await;
 
+    assert!(!alive(first_pid), "the initial process must be gone");
     assert_eq!(starts(dir.path(), "exits"), stopped_after);
     assert_eq!(status(&gateway, "exits").pid, None);
     client.cancel().await.unwrap();

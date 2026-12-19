@@ -4,7 +4,7 @@ English · [Русский](README.ru.md) · [Հայերեն](README.hy.md) · [
 
 **Navak is a lightweight desktop client for Codex CLI and Claude Code.** On Windows, your projects share a native Rust window. When a build needs the memory, close the window. The background engine keeps your sessions running until you come back.
 
-With an empty workspace open, Navak and its engine used **32.70 MiB of private RAM** on Windows. Ten seconds after the window closed, the engine used **11.64 MiB**. These are medians from three clean Windows VMs running the first 0.1.1 candidate. [Windows measurements](docs/benchmarks/desktop.md)
+An empty Windows workspace and its engine used **32.74 MiB of private RAM** in our 0.1.1 tests. On the same machines, Codex Monitor used **99.63 MiB** (three paired VMs) and OpenCodexUI used **199.47 MiB** (two paired VMs). All three clients had their workspace open and no agent turn in progress. [Results and method](docs/benchmarks/desktop.md)
 
 **[Windows x64 installer on GitHub Releases](https://github.com/manch1915/Navak/releases/latest)** · `Navak.Desktop-win-Setup.exe`
 
@@ -23,7 +23,7 @@ On Windows the chat interface uses GPUI. Web previews open a separate process wh
 
 The Windows downloads in this comparison were **15.18 MiB** for Codex Monitor 0.7.67 (MSI), **54.91 MiB** for the Navak 0.1.1 candidate (Setup EXE) and **235.45 MiB** for OpenCodexUI 1.16.0 (portable EXE).
 
-On the same Windows runs, the combined working set including shared pages was **92.60 MiB**. The first window responded to a Windows message after **53–86 ms**. No agent turn was running.
+On the three VMs shared with Codex Monitor, the median time from launch to the first response to a Windows message was **89 ms for Navak** and **589 ms for Codex Monitor**. Ten seconds after closing the window, Navak’s engine used **11.69 MiB** of private RAM. Codex Monitor had exited.
 
 On Ubuntu 24.04 the empty GTK window used **63.77 MiB of private memory** and appeared in **0.57 seconds**. Both figures are medians from three launches on a virtual X11 display with the Cairo renderer and no agent running. [Measurements](docs/benchmarks/linux-window.json)
 

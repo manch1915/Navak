@@ -7,9 +7,9 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use anyhow::{Context, ensure};
+use navak_ipc::server::create_instance;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::windows::named_pipe::ServerOptions;
 
 const SESSION: &str = "79935fff-ade7-4fe1-8976-09c6459329af";
 const RECEIPT: &str = "79935fff: message #42 was already accepted\n";
@@ -56,9 +56,7 @@ impl Fixture {
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         );
-        let server = ServerOptions::new()
-            .first_pipe_instance(true)
-            .create(&pipe)?;
+        let server = create_instance(&pipe, true)?;
         let mut cmd = navak_win::spawn::command(env!("CARGO_BIN_EXE_navak"));
         cmd.env_clear().current_dir(dir.path());
         for key in ["SystemRoot", "WINDIR", "SystemDrive"] {

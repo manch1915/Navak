@@ -5,7 +5,9 @@ param(
   [ValidateRange(1,12)][int]$Trials=6,
   [string]$ReadyMarker,
   [string]$CodexBin,
-  [switch]$AfterOpenCodexStart
+  [switch]$AfterOpenCodexStart,
+  [switch]$WebViewBreakawayControl,
+  [switch]$PrivateWebViewControl
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 3
@@ -20,6 +22,8 @@ $hosted = $env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'githu
 if ($AfterOpenCodexStart -and (!$hosted -or $Product -ne 'opencodexui' -or $Trials -ne 1 -or $ReadyMarker)) {
   throw 'Post-Start workspace capture requires one OpenCodexUI trial on a disposable runner.'
 }
+if($WebViewBreakawayControl -and (!$hosted -or $Product -ne 'monitor' -or $Trials -ne 1 -or $ReadyMarker -or $env:NAVAK_BENCH_RUNNER_DESKTOP -ne 'input')){throw 'The unmeasured WebView control requires a dedicated interactive runner.'}
+if($PrivateWebViewControl -and (!$hosted -or $Product -ne 'monitor' -or $Trials -ne 1 -or $ReadyMarker -or $env:NAVAK_BENCH_RUNNER_DESKTOP -eq 'input')){throw 'The private WebView control requires a private desktop on a disposable runner.'}
 if ($Product -in 'navak','monitor','opencodexui' -and !$hosted) {
   throw 'Full clients require a disposable Windows hosted runner with its own Windows account.'
 }
@@ -37,6 +41,9 @@ foreach ($key in 'USERPROFILE','APPDATA','LOCALAPPDATA','TEMP','NAVAK_HOME','COD
   $child[$key] = [IO.Directory]::CreateDirectory((Join-Path $synthetic $key)).FullName
 }
 $child.HOME = $child.USERPROFILE
+if($Product -eq 'monitor' -and $hosted -and $env:NAVAK_BENCH_WEBVIEW2_RUNTIME) {
+  $child.WEBVIEW2_BROWSER_EXECUTABLE_FOLDER=$env:NAVAK_BENCH_WEBVIEW2_RUNTIME
+}
 $child.HOMEDRIVE = [IO.Path]::GetPathRoot($child.USERPROFILE).TrimEnd('\')
 $child.HOMEPATH = $child.USERPROFILE.Substring($child.HOMEDRIVE.Length)
 $child.TMP = $child.TEMP
@@ -64,6 +71,8 @@ $os = Get-CimInstance Win32_OperatingSystem
 $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
 $envInfo = [ordered]@{os=$os.Caption;build=$os.BuildNumber;ramBytes=$machine.TotalPhysicalMemory;cpu=$cpu.Name;threads=$machine.NumberOfLogicalProcessors;gpu=@(Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion);runnerImage=$env:ImageVersion;hosted=$hosted;sha256=(Get-FileHash $exe.FullName).Hash;product=$Product;utc=[datetime]::UtcNow.ToString('o')}
 $envInfo.locale=(Get-UICulture).Name
+$envInfo.desktop=if($env:NAVAK_BENCH_RUNNER_DESKTOP -eq 'input'){'disposable-runner-input'}else{'non-input-private'}
+$envInfo.job=if($WebViewBreakawayControl){'unmeasured-explicit-breakaway-control'}else{'strict-whole-tree'}
 if ($CodexBin) { $envInfo.commonCodexSha256 = (Get-FileHash -LiteralPath $CodexBin).Hash; $envInfo.commonGitVersion = (Get-Item -LiteralPath $gitPath).VersionInfo.ProductVersion }
 $envInfo.monitorWidth=[DesktopBench]::GetSystemMetrics(0); $envInfo.monitorHeight=[DesktopBench]::GetSystemMetrics(1); $envInfo.systemDpi=[DesktopBench]::GetDpiForSystem()
 $envInfo | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 (Join-Path $outputDir 'environment.json')
@@ -140,6 +149,29 @@ function Save-Roles($bench,$rows) {
 function Get-OutsideCandidates {
   @(Get-Process -ErrorAction Stop | Where-Object { $_.ProcessName -match '^(msedgewebview2|OpenCodexUI|codex[-_].*|codex|navak[-_].*|conhost|OpenConsole|claude|node|crashpad_handler)$' } | ForEach-Object Id)
 }
+function Get-WebViewEvidence($bench,$before,$profile) {
+  $members=@($bench.Pids())
+  $runtime=if($env:NAVAK_BENCH_WEBVIEW2_RUNTIME){Join-Path $env:NAVAK_BENCH_WEBVIEW2_RUNTIME 'msedgewebview2.exe'}else{''}
+  $escaped=[regex]::Escape($profile)
+  $pattern='(?:^|\s)(?:"--user-data-dir='+$escaped+'"|--user-data-dir="'+$escaped+'"|--user-data-dir='+$escaped+'|--user-data-dir\s+"'+$escaped+'")(?=\s|$)'
+  $all=@(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'")
+  $owned=@{}; $found=@()
+  # Parents precede children; a PID from before launch, different runtime or
+  # older than its claimed parent cannot attach an unrelated browser tree.
+  foreach($p in @($all|Sort-Object CreationDate,ProcessId)) {
+    if($p.ProcessId -in $before){continue}
+    $jobMember=$p.ProcessId -in $members
+    $parent=$owned[[string]$p.ParentProcessId]
+    $matched=$runtime -and $p.ExecutablePath -ieq $runtime -and $p.CommandLine -match $pattern
+    $descendant=$runtime -and $p.ExecutablePath -ieq $runtime -and $null -ne $parent -and $p.CreationDate -ge $parent
+    if(!$jobMember -and !$matched -and !$descendant){continue}
+    if($matched -or $descendant){$owned[[string]$p.ProcessId]=$p.CreationDate}
+    $reason=if($jobMember){'job'}elseif($matched){'verified-release-image-and-isolated-user-data-dir'}else{'descendant-of-isolated-user-data-dir'}
+    $role=if($p.CommandLine -match '(?:^|\s)--type=(?:"([^"]+)"|([^\s"]+))'){$Matches[1]+$Matches[2]}else{'browser'}
+    $found+=@{pid=$p.ProcessId;parentPid=$p.ParentProcessId;role=$role;inJob=$jobMember;attribution=$reason;creationUtc=$p.CreationDate.ToUniversalTime().ToString('o')}
+  }
+  return $found
+}
 $previousClean=$true
 if ($AfterOpenCodexStart) {
   # UI Automation runs only in this preparation process. The measured process starts
@@ -152,7 +184,7 @@ for ($trial=1; $trial -le $Trials; $trial++) {
     @{product=$Product;trial=$trial;phase='relaunch';status='skipped';mode='idle';samples=@();reason='Previous main process stayed alive after WM_CLOSE. Warm relaunch is unavailable.'} | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $outputDir "trial-$trial.json")
     continue
   }
-  $bench=[DesktopBench]::new()
+  $bench=[DesktopBench]::new([bool]$WebViewBreakawayControl)
   $record=[ordered]@{product=$Product;trial=$trial;phase=if($trial -eq 1){'first-profile-launch'}else{'relaunch'};visibleMs=$null;responsiveMs=$null;functionalReadyMs=$null;samples=@();roles=@();status='started'}
   try {
     $before=if($hosted){@(Get-OutsideCandidates)}else{@()}
@@ -167,6 +199,17 @@ for ($trial=1; $trial -le $Trials; $trial++) {
     $record.workspaceState='needs-screenshot-review'
     $record.windowDimensions=$bench.Dimensions()
     $record.mode=if($marker){'control-appearance'}else{'idle'}
+    if($WebViewBreakawayControl -or $PrivateWebViewControl) {
+      $record.phase=if($WebViewBreakawayControl){'unmeasured-explicit-breakaway'}else{'unmeasured-private-desktop-strict-job'}
+      $record.mode='diagnostic'; $record.visibleMs=$null; $record.responsiveMs=$null
+      [Threading.Thread]::Sleep(30000)
+      $record.windows=@($bench.FailureWindows()); $record.jobPids=@($bench.Pids())
+      $record.webViewAttribution=@(Get-WebViewEvidence $bench $before $child.WEBVIEW2_USER_DATA_FOLDER)
+      $frame=Get-Frame $bench
+      try {$frame.Save((Join-Path $outputDir 'frame-control.png'),[Drawing.Imaging.ImageFormat]::Png)} finally {$frame.Dispose()}
+      $record.cleanClose=$bench.CloseMain(); $record.status='diagnostic'
+      continue
+    }
     if ($marker) {
       $match=Wait-Marker $bench $marker
       $record.controlVisibleMs=$match.at; $record.lastDifferentMs=$match.lastDifferent; $record.control=$marker.control; $record.referenceSha256=$marker.sha
@@ -209,11 +252,9 @@ for ($trial=1; $trial -le $Trials; $trial++) {
       for ($attempt = 0; $attempt -lt 3 -and $null -eq $snapshot; $attempt++) {
         try {
           $residual = @($bench.Memory())
-          $snapshot = [ordered]@{
-            atMs = $closeClock.ElapsedMilliseconds; processes = $residual
-            privateWorkingSet = [int64]($residual | Measure-Object privateWorkingSet -Sum).Sum
-            privateCommit = [int64]($residual | Measure-Object privateCommit -Sum).Sum
-            workingSet = [int64]($residual | Measure-Object workingSet -Sum).Sum
+          $snapshot = [ordered]@{atMs=$closeClock.ElapsedMilliseconds;processes=$residual;privateWorkingSet=[int64]0;privateCommit=[int64]0;workingSet=[int64]0}
+          foreach($processRow in $residual) {
+            foreach($metric in 'privateWorkingSet','privateCommit','workingSet'){$snapshot[$metric]+=$processRow.$metric}
           }
         } catch {
           if ($attempt -eq 2) { $snapshot = @{atMs=$closeClock.ElapsedMilliseconds; error='No stable process set after close.'} }
@@ -223,9 +264,55 @@ for ($trial=1; $trial -le $Trials; $trial++) {
       $record.afterClose += $snapshot
     }
     $record.status='captured'
-  } catch { $record.status='failed'; $record.error=$_.Exception.Message; throw }
+  } catch {
+    $record.status='failed'; $record.error=$_.Exception.Message
+    try {
+      $record.windows=@($bench.FailureWindows())
+      if($bench.Window -ne [IntPtr]::Zero) {
+        $frame=Get-Frame $bench
+        try {$frame.Save((Join-Path $outputDir "frame-failed-$trial.png"),[Drawing.Imaging.ImageFormat]::Png)} finally {$frame.Dispose()}
+      }
+    } catch {$record.windowEvidenceError=$_.Exception.Message}
+    try {
+      $record.jobPids=@($bench.Pids())
+      $record.jobImages=@($record.jobPids|ForEach-Object {Get-Process -Id $_ -ErrorAction SilentlyContinue} |ForEach-Object ProcessName)
+      if($Product -eq 'monitor'){$record.webViewAttribution=@(Get-WebViewEvidence $bench $before $child.WEBVIEW2_USER_DATA_FOLDER)}
+    } catch {$record.processEvidenceError=$_.Exception.Message}
+    throw
+  }
   finally {
-    try { $bench.Dispose(); $bench.CheckFocus(); $record.treeClosed=$true }
+    try {
+      try {if($WebViewBreakawayControl -and $record.Contains('webViewAttribution')) {
+        $seen=@{}
+        foreach($w in @($record.webViewAttribution)+@(Get-WebViewEvidence $bench $before $child.WEBVIEW2_USER_DATA_FOLDER)) {
+          $seen["$($w.pid)/$($w.creationUtc)"]=$w
+        }
+        $record.webViewAttribution=@($seen.Values)
+      }} catch {$record.cleanupEvidenceError=$_.Exception.Message}
+      finally {$bench.Dispose(); $bench.CheckFocus()}
+      if($record.Contains('webViewAttribution')) {
+        foreach($owned in @($record.webViewAttribution|Where-Object {!$_.inJob})) {
+          $p=Get-CimInstance Win32_Process -Filter ("ProcessId="+$owned.pid)
+          if($WebViewBreakawayControl -and $p -and $p.CreationDate.ToUniversalTime().ToString('o') -eq $owned.creationUtc -and
+              $p.ExecutablePath -ieq (Join-Path $env:NAVAK_BENCH_WEBVIEW2_RUNTIME 'msedgewebview2.exe')) {
+            $process=Get-Process -Id $owned.pid -ErrorAction SilentlyContinue
+            if($process) {
+              try {
+                $null=$process.SafeHandle
+                if([Math]::Abs(($process.StartTime.ToUniversalTime()-$p.CreationDate.ToUniversalTime()).Ticks) -lt 10) {
+                  if(!$process.HasExited){$process.Kill();[void]$process.WaitForExit(5000)}
+                }
+              } finally {$process.Dispose()}
+            }
+            $p=Get-CimInstance Win32_Process -Filter ("ProcessId="+$owned.pid)
+          }
+          if($p -and $p.CreationDate.ToUniversalTime().ToString('o') -eq $owned.creationUtc) {throw 'An attributed WebView process is still outside the closed job; stop this VM block.'}
+        }
+      }
+      if($WebViewBreakawayControl -and @(Get-OutsideCandidates|Where-Object {$_ -notin $before}).Count){throw 'A new relevant process survived the diagnostic control.'}
+      if($record.Contains('cleanupEvidenceError')){throw 'Unable to confirm attribution before diagnostic cleanup.'}
+      $record.treeClosed=$true
+    }
     catch { $record.status='failed'; $record.error=$_.Exception.Message; throw }
     finally { $record | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 (Join-Path $outputDir "trial-$trial.json") }
   }

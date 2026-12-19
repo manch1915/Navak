@@ -4,7 +4,7 @@
 
 **Navak es un cliente de escritorio ligero para Codex CLI y Claude Code.** En Windows, todos tus proyectos comparten una ventana nativa escrita en Rust. Cuando una compilación necesita memoria, puedes cerrar la ventana. El motor mantiene las sesiones en marcha hasta que vuelvas.
 
-Con el espacio de trabajo vacío, Navak y su motor usaron **32,70 MiB de RAM privada** en Windows. Diez segundos después de cerrar la ventana, el motor usaba **11,64 MiB**. Son las medianas de tres máquinas virtuales Windows limpias con la primera versión candidata de 0.1.1. [Mediciones en Windows](docs/benchmarks/desktop.md)
+En Windows, el espacio de trabajo vacío de Navak y su motor usaron **32,74 MiB de RAM privada**. En las mismas máquinas, Codex Monitor usó **99,63 MiB** (tres pares de mediciones) y OpenCodexUI, **199,47 MiB** (dos pares). Los tres clientes tenían abierto el espacio de trabajo y ningún agente estaba ejecutando una tarea. [Resultados y método](docs/benchmarks/desktop.md)
 
 **[Instalador para Windows x64 en GitHub Releases](https://github.com/manch1915/Navak/releases/latest)** · `Navak.Desktop-win-Setup.exe`
 
@@ -23,7 +23,7 @@ La ventana de chat de Windows utiliza GPUI. Las vistas previas web se abren en u
 
 Las descargas para Windows ocuparon **15,18 MiB** en el caso de Codex Monitor 0.7.67 (MSI), **54,91 MiB** para la versión candidata de Navak 0.1.1 (instalador EXE) y **235,45 MiB** para OpenCodexUI 1.16.0 (EXE portátil).
 
-Al incluir las páginas compartidas, el conjunto de trabajo sumó **92,60 MiB** en esas mismas pruebas. La ventana respondió a un mensaje de Windows entre **53 y 86 ms** después del inicio. El agente estaba inactivo.
+En las tres máquinas compartidas con Codex Monitor, la mediana desde el inicio hasta que la ventana respondió a un mensaje de Windows fue de **89 ms para Navak** y **589 ms para Codex Monitor**. Diez segundos después de cerrar la ventana, el motor de Navak usaba **11,69 MiB** de RAM privada. Codex Monitor ya había terminado.
 
 En Ubuntu 24.04, la ventana GTK vacía usó **63,77 MiB de memoria privada** y apareció en **0,57 segundos**. Son las medianas de tres inicios en una pantalla virtual X11 con Cairo, sin ningún agente en ejecución. [Datos de la prueba](docs/benchmarks/linux-window.json)
 

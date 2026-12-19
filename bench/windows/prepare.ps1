@@ -15,7 +15,11 @@ $payload=[IO.Directory]::CreateDirectory((Join-Path $dir 'payload')).FullName
 $release=Join-Path $dir 'release.json'
 $asset=Join-Path $dir $spec.name
 $source='https://api.github.com/repos/'+$spec.repo+'/releases/tags/'+$spec.tag
-& curl.exe -fsSL --retry 2 -o $release $source
+if ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and $env:GH_TOKEN) {
+  & gh api "repos/$($spec.repo)/releases/tags/$($spec.tag)" > $release
+} else {
+  & curl.exe -fsSL --retry 2 -o $release $source
+}
 if ($LASTEXITCODE) {throw 'Release metadata unavailable.'}
 $info=(Get-Content -Raw $release|ConvertFrom-Json).assets|Where-Object name -eq $spec.name
 if($info.digest -ne ('sha256:'+$spec.sha)) {throw 'Pinned hash differs from release API.'}

@@ -127,15 +127,10 @@ fn no_crate_should_start_a_process_around_the_helper() {
 }
 
 /// Places that start a process with a console on purpose, and how many.
-const CONSOLE_WANTED: [(&str, usize); 2] = [
+const CONSOLE_WANTED: [(&str, usize); 1] = [
     // `navak engine start --foreground` runs the engine in the caller's
     // console so that Ctrl+C there reaches the engine.
     ("navak-cli/src/engine_ctl.rs", 1),
-    // The release key tool is run by hand from a terminal, never by Navak:
-    // its `whoami` and `icacls` share that terminal, so no window can flash,
-    // and `icacls` must be able to print its errors there. The third start
-    // is the tool's own test reading the key file's access list.
-    ("navak-update/examples/release_key/main.rs", 3),
 ];
 
 /// How many process starts in `source` go around the helper: a process

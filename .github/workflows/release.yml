@@ -174,9 +174,13 @@ jobs:
 
   desktop-benchmarks:
     needs: build
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/desktop-benchmarks.yml
     with:
       build_version: ${{ needs.build.outputs.version }}
+      desktop_surface: runner-input
   publish:
     name: draft release
     needs: [build, unix-desktop]

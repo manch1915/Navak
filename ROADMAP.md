@@ -7,6 +7,11 @@ Navak uses native windows to keep the desktop client light. Windows has the full
 - Verify the installer and portable package on a clean Windows account. Exercise the first launch, the upgrade from a Skiff profile and the first session after the upgrade.
 - Publish the Windows packages with their checksums. Connect the update checker to a signed public release feed once the first packages are available.
 
+## Memory and responsiveness
+
+- Measure an active agent turn and a web preview alongside the empty-workspace results. Include the window, engine, agent and renderer processes.
+- Track terminal throughput separately for programs that write in blocks and for the Windows shell. The release candidate exceeded the system console's 60-second budget with the shell. [Terminal results](docs/benchmarks/desktop.md#terminal-output)
+
 ## In development
 
 | Area | What works in the codebase | Work ahead |

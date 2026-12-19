@@ -10,7 +10,7 @@
 //! ```
 //!
 //! `generate` refuses an existing file and creates the new one readable by the current user
-//! only (on Windows the inherited access entries are dropped with `icacls`). It prints only
+//! only. Windows applies a protected access list at file creation. It prints only
 //! the public key line (the second line of `minisign.pub`) and the key id. The secret key is
 //! never printed, and never taken from the command line: `sign` reads it from a file or from
 //! an environment variable (in CI, the secret `NAVAK_UPDATE_SIGNING_KEY`).
@@ -25,7 +25,7 @@
 mod key;
 mod signature_file;
 
-use std::fs::{File, OpenOptions};
+use std::fs::File;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -179,70 +179,31 @@ fn print_public(key: &SecretKey, out: &mut dyn Write) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// Creates `path`, which must not exist, readable and writable by the current user only.
-/// The file is restricted while still empty; on failure it is removed.
+/// Creates a new key file with access restricted to its owner from the start.
 fn create_private(path: &Path) -> Result<File, String> {
-    let mut options = OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    let file = options.open(path).map_err(|e| {
-        if e.kind() == std::io::ErrorKind::AlreadyExists {
+    #[cfg(windows)]
+    let result = navak_win::file_access::create_private(path).map_err(|error| match error {
+        navak_win::Error::Os { source, .. } => source,
+        other => std::io::Error::other(other),
+    });
+    #[cfg(not(windows))]
+    let result = {
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt as _;
+            options.mode(0o600);
+        }
+        options.open(path)
+    };
+    result.map_err(|error| {
+        if error.kind() == std::io::ErrorKind::AlreadyExists {
             format!("{} already exists; not overwriting a key", path.display())
         } else {
-            format!("cannot create {}: {e}", path.display())
+            format!("cannot create {}: {error}", path.display())
         }
-    })?;
-    if let Err(error) = restrict_to_owner(path) {
-        drop(file);
-        let _ = std::fs::remove_file(path);
-        return Err(format!(
-            "cannot restrict access to {}: {error}; nothing was written",
-            path.display()
-        ));
-    }
-    Ok(file)
-}
-
-/// Drops the inherited access entries and grants full access to the current user alone.
-#[cfg(windows)]
-fn restrict_to_owner(path: &Path) -> Result<(), String> {
-    use std::process::Command;
-    let whoami = Command::new("whoami")
-        .args(["/user", "/fo", "csv", "/nh"])
-        .output()
-        .map_err(|e| format!("whoami: {e}"))?;
-    let text = String::from_utf8_lossy(&whoami.stdout);
-    let sid = text
-        .trim()
-        .rsplit(',')
-        .next()
-        .map(|s| s.trim_matches('"'))
-        .filter(|s| {
-            s.starts_with("S-1-") && s.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
-        })
-        .ok_or("cannot read the current user's SID from whoami")?;
-    let status = Command::new("icacls")
-        .arg(path)
-        .args(["/inheritance:r", "/grant:r"])
-        .arg(format!("*{sid}:F"))
-        .stdout(std::process::Stdio::null())
-        .status()
-        .map_err(|e| format!("icacls: {e}"))?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(format!("icacls exited with {status}"))
-    }
-}
-
-#[cfg(not(windows))]
-fn restrict_to_owner(_path: &Path) -> Result<(), String> {
-    // The file was created with mode 0600.
-    Ok(())
+    })
 }
 
 fn load_key(
@@ -637,7 +598,7 @@ mod tests {
         sign(&key, &input, &signature, None, &mut Vec::new()).unwrap();
         let original = std::fs::read(&signature).unwrap();
         // Permit ordinary reads and writes, but hold the Windows delete share closed.
-        let held = OpenOptions::new()
+        let held = std::fs::OpenOptions::new()
             .read(true)
             .share_mode(3)
             .open(&signature)
@@ -773,7 +734,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let key_path = dir.path().join("release.key");
         call(&["generate", "--out", arg(&key_path)], &[]);
-        let listing = std::process::Command::new("icacls")
+        let listing = navak_win::spawn::command("icacls")
             .arg(&key_path)
             .output()
             .unwrap();

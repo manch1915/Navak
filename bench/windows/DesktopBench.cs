@@ -16,6 +16,7 @@ public sealed class DesktopBench : IDisposable
     const int LimitInfo = 9, PidList = 3;
     IntPtr desktop, job, process;
     readonly string desktopName = "NavakBench_" + Guid.NewGuid().ToString("N");
+    readonly bool disposableInput;
     readonly IntPtr originalForeground = GetForegroundWindow();
     readonly Stopwatch watch = new Stopwatch();
     public long Now { get { return watch.ElapsedMilliseconds; } }
@@ -58,6 +59,13 @@ public sealed class DesktopBench : IDisposable
     [DllImport("user32")] static extern bool CloseDesktop(IntPtr desktop);
     [DllImport("user32",SetLastError=true)] static extern bool SetThreadDesktop(IntPtr desktop);
     [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32",SetLastError=true)] static extern IntPtr OpenInputDesktop(uint flags,bool inherit,uint access);
+    [DllImport("user32",CharSet=CharSet.Unicode,SetLastError=true)] static extern bool GetUserObjectInformation(IntPtr obj,int index,StringBuilder data,int bytes,out int needed);
+    static string NameOfDesktop(IntPtr h) {
+        var name=new StringBuilder(256); int needed;
+        Check(h!=IntPtr.Zero && GetUserObjectInformation(h,2,name,name.Capacity*2,out needed));
+        return name.ToString();
+    }
     [DllImport("user32")] public static extern int GetSystemMetrics(int index);
     [DllImport("user32")] public static extern uint GetDpiForSystem();
     [DllImport("user32")] static extern bool EnumDesktopWindows(IntPtr desktop, WindowCallback callback, IntPtr param);
@@ -88,6 +96,24 @@ public sealed class DesktopBench : IDisposable
         return result;
     }
     public bool Capture(IntPtr target) {return OnDesktop(delegate {return PrintWindow(Window,target,2);});}
+    public sealed class WindowEvidence {public uint pid; public string title, windowClass; public int width,height;}
+    public WindowEvidence[] FailureWindows() {
+        return OnDesktop(delegate {
+            var ids=Pids(); var list=new List<WindowEvidence>(); var fallback=IntPtr.Zero; long largest=0; bool current=false;
+            EnumDesktopWindows(desktop,delegate(IntPtr h,IntPtr unused) {
+                uint pid; GetWindowThreadProcessId(h,out pid); Rect r;
+                if(!ids.Contains(pid)||!IsWindowVisible(h)||!GetWindowRect(h,out r)||r.r<=r.l||r.b<=r.t)return true;
+                var title=new StringBuilder(256); var cls=new StringBuilder(256);
+                GetWindowText(h,title,title.Capacity); GetClassName(h,cls,cls.Capacity);
+                list.Add(new WindowEvidence{pid=pid,title=title.ToString(),windowClass=cls.ToString(),width=r.r-r.l,height=r.b-r.t});
+                if(h==Window)current=true;
+                long area=(long)(r.r-r.l)*(r.b-r.t); if(area>largest){largest=area;fallback=h;}
+                return true;
+            },IntPtr.Zero);
+            if(!current) Window=fallback;
+            return list.ToArray();
+        });
+    }
     public bool CloseMain() {return OnDesktop(CloseOnDesktop);}
     bool CloseOnDesktop() {
         var pid=MainPid;
@@ -140,17 +166,36 @@ public sealed class DesktopBench : IDisposable
     }
     static void Check(bool ok) { if (!ok) throw new Win32Exception(Marshal.GetLastWin32Error()); }
     public void CheckFocus() {
+        if(disposableInput) {
+            var input=OpenInputDesktop(0,false,1);
+            try {if(NameOfDesktop(input)!=desktopName)throw new InvalidOperationException("Runner input desktop changed.");}
+            finally {if(input!=IntPtr.Zero)CloseDesktop(input);}
+            return;
+        }
         if (originalForeground != GetForegroundWindow())
             throw new InvalidOperationException("Input desktop foreground changed: discard the trial.");
     }
-    public DesktopBench() {
+    public DesktopBench():this(false) {}
+    public DesktopBench(bool diagnosticBreakaway) {
         try {
-            desktop = CreateDesktop(desktopName,IntPtr.Zero,IntPtr.Zero,0,FullDesktop,IntPtr.Zero);
+            disposableInput=Environment.GetEnvironmentVariable("NAVAK_BENCH_RUNNER_DESKTOP")=="input";
+            if(disposableInput) {
+                if(Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted" ||
+                   Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true" ||
+                   Environment.GetEnvironmentVariable("RUNNER_OS")!="Windows" ||
+                   Process.GetCurrentProcess().SessionId==0)throw new InvalidOperationException("A disposable interactive GitHub-hosted Windows session is required.");
+                desktop=OpenInputDesktop(0,false,0xc3); // Read, enumerate, create windows and write window objects.
+                desktopName=NameOfDesktop(desktop);
+                if(!String.Equals(desktopName,"Default",StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("The ordinary runner desktop is not available.");
+            } else {
+                if(diagnosticBreakaway)throw new InvalidOperationException("Breakaway control requires a dedicated runner desktop.");
+                desktop = CreateDesktop(desktopName,IntPtr.Zero,IntPtr.Zero,0,FullDesktop,IntPtr.Zero);
+            }
             Check(desktop != IntPtr.Zero);
             job = CreateJobObject(IntPtr.Zero,null);
             Check(job != IntPtr.Zero);
             var limits = new Limits();
-            limits.basic.flags = 0x2000; // Kill on last handle close, no breakaway.
+            limits.basic.flags = diagnosticBreakaway ? 0x2800u : 0x2000u; // Explicit breakaway only for unmeasured control.
             Check(SetInformationJobObject(job,LimitInfo,ref limits,Marshal.SizeOf(typeof(Limits))));
         } catch { Dispose(); throw; }
     }
